@@ -12,3 +12,8 @@ coverage
 *.tsbuildinfo
 .vscode/
 .agents/
+
+# Cloudflare / OpenNext
+.open-next
+.wrangler
+cloudflare-env.d.ts

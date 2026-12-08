@@ -42,3 +42,45 @@ npm run lint
 # Build production bundle
 npm run build
 ```
+
+## Deploying to Cloudflare Workers
+
+This app deploys as a full Next.js SSR app (API routes, OAuth callbacks, and server-side crypto all run server-side) via the [OpenNext Cloudflare adapter](https://opennext.js.org/cloudflare), not static Cloudflare Pages.
+
+```bash
+# Build the OpenNext/Cloudflare worker and preview it locally in the Workers runtime
+npm run preview
+
+# Build and deploy to Cloudflare
+npm run deploy
+```
+
+The first deploy requires a Cloudflare account logged in via `npx wrangler login` (or a `CLOUDFLARE_API_TOKEN` env var in CI).
+
+### Required environment variables / secrets
+
+Set these as **Workers Builds variables & secrets** in the Cloudflare dashboard (Workers & Pages → your worker → Settings → Variables), or with `npx wrangler secret put <NAME>` for anything sensitive:
+
+| Variable | Notes |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | Google OAuth client ID |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth client secret (secret) |
+| `GOOGLE_REDIRECT_URI` | `https://<your-domain>/api/auth/google/callback` |
+| `GOOGLE_ENCRYPTION_SECRET` | 32+ byte hex secret for AES-256-GCM token encryption (secret) |
+| `GOOGLE_ENCRYPTION_SECRET_FALLBACK` | Optional, for zero-downtime key rotation (secret) |
+| `SESSION_SECRET` | 32+ char secret for HMAC session/OAuth-state signing (secret) |
+| `SESSION_SECRET_FALLBACK` | Optional, for zero-downtime key rotation (secret) |
+| `NEXT_PUBLIC_APP_URL` | `https://<your-domain>` |
+| `NEXT_PUBLIC_FIREBASE_API_KEY` | From Firebase console |
+| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | From Firebase console |
+| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | From Firebase console |
+| `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | From Firebase console |
+| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | From Firebase console |
+| `NEXT_PUBLIC_FIREBASE_APP_ID` | From Firebase console |
+| `FIREBASE_SERVICE_ACCOUNT_KEY` **or** (`FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` + `FIREBASE_PROJECT_ID`) | Firestore service account, used for server-side token storage (secret) |
+
+These are the same values currently configured in Vercel's project settings — copy them over as-is.
+
+**Important:** Cloudflare Workers have no writable/persistent local filesystem. If `FIREBASE_SERVICE_ACCOUNT_KEY` (or the client email/private key pair) isn't set, the server falls back to writing encrypted Google tokens to local disk (`lib/server/google-token-store.ts`), which will **not** persist between requests on Workers. Firestore credentials must be configured for Google Calendar sync to work in production.
+
+`NEXT_PUBLIC_*` variables must also be available at **build time** (not just runtime), since Next.js inlines them during `next build`. Set them as Workers Builds variables so they're present during the OpenNext build step.
