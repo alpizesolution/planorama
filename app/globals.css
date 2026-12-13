@@ -3749,12 +3749,115 @@ button.nav-item{background:transparent;cursor:pointer}
 .dashboard-widgets-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 1.5rem;
+  grid-auto-rows: 8px;
+  gap: 14px;
   align-items: start;
   width: 100%;
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
+}
+
+/* Compact command center: keep the three primary planning tiles in one row. */
+.dashboard-widgets-grid.dashboard-compact-three-tile {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.dashboard-columns-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #777066;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.dashboard-columns-control select {
+  min-width: 42px;
+  padding: 5px 7px;
+  border: 1.5px solid var(--ink);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.dashboard-modal-columns-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid #d9e0ea;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #58677d;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.dashboard-column-options {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.dashboard-column-options button {
+  min-width: 30px;
+  height: 28px;
+  border: 1px solid #b8c5d6;
+  border-radius: 6px;
+  background: #fff;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.dashboard-column-options button:hover,
+.dashboard-column-options button.is-selected {
+  border-color: var(--blue);
+  background: #e7efff;
+  color: var(--blue);
+}
+
+.dashboard-columns-1 .dashboard-grid-item { grid-column: span 12 !important; }
+.dashboard-columns-2 .dashboard-grid-item { grid-column: span 6 !important; }
+.dashboard-columns-3 .dashboard-grid-item { grid-column: span 4 !important; }
+.dashboard-columns-4 .dashboard-grid-item { grid-column: span 3 !important; }
+
+.dashboard-columns-1 .dashboard-grid-item,
+.dashboard-columns-2 .dashboard-grid-item,
+.dashboard-columns-3 .dashboard-grid-item,
+.dashboard-columns-4 .dashboard-grid-item {
+  min-width: 0;
+  align-self: start;
+}
+
+.dashboard-columns-1 .dashboard-widget-wrapper,
+.dashboard-columns-2 .dashboard-widget-wrapper,
+.dashboard-columns-3 .dashboard-widget-wrapper,
+.dashboard-columns-4 .dashboard-widget-wrapper {
+  min-height: 0;
+}
+
+.dashboard-columns-3 .dashboard-widget,
+.dashboard-columns-4 .dashboard-widget {
+  padding: 14px;
+}
+
+.dashboard-columns-3 .dashboard-widget-title,
+.dashboard-columns-4 .dashboard-widget-title {
+  font-size: 15px;
+}
+
+.dashboard-columns-3 .dashboard-task-title,
+.dashboard-columns-4 .dashboard-task-title,
+.dashboard-columns-3 .dashboard-task-meta-row,
+.dashboard-columns-4 .dashboard-task-meta-row {
+  font-size: 10px;
 }
 
 .dashboard-grid-item {
@@ -3826,6 +3929,18 @@ button.nav-item{background:transparent;cursor:pointer}
 .dashboard-preview-cell.cell-cols-10 { grid-column: span 10; }
 .dashboard-preview-cell.cell-cols-11 { grid-column: span 11; }
 .dashboard-preview-cell.cell-cols-12 { grid-column: span 12; }
+
+.dashboard-preview-columns-1 .dashboard-preview-cell,
+.dashboard-preview-columns-2 .dashboard-preview-cell,
+.dashboard-preview-columns-3 .dashboard-preview-cell,
+.dashboard-preview-columns-4 .dashboard-preview-cell {
+  grid-column: auto;
+}
+
+.dashboard-preview-columns-1 .dashboard-preview-cell { grid-column: span 12; }
+.dashboard-preview-columns-2 .dashboard-preview-cell { grid-column: span 6; }
+.dashboard-preview-columns-3 .dashboard-preview-cell { grid-column: span 4; }
+.dashboard-preview-columns-4 .dashboard-preview-cell { grid-column: span 3; }
 
 /* Customizable Dynamic Widget Heights */
 .dashboard-grid-item.item-height-compact .dashboard-widget {
@@ -4048,6 +4163,13 @@ button.nav-item{background:transparent;cursor:pointer}
     grid-template-columns: minmax(0, 1fr) !important;
     gap: 1rem !important;
     width: 100% !important;
+  }
+
+  .dashboard-columns-1 .dashboard-grid-item,
+  .dashboard-columns-2 .dashboard-grid-item,
+  .dashboard-columns-3 .dashboard-grid-item,
+  .dashboard-columns-4 .dashboard-grid-item {
+    grid-column: span 12 !important;
   }
 
   .dashboard-grid-item,
@@ -16015,3 +16137,271 @@ html, body {
 
 /* ── Today-at-a-glance tiles reflow instead of clipping on narrow cards ── */
 .dashboard-grid-item[class*="item-width-"] .daily-stats-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.dashboard-container {
+  --dashboard-gap: 12px;
+}
+
+@media (min-width: 1200px) {
+  .dashboard-container .dashboard-widgets-grid {
+    column-gap: 16px;
+    row-gap: 24px;
+  }
+
+  .dashboard-container .dashboard-header-toolbar {
+    margin-bottom: 16px;
+  }
+
+  .dashboard-container .dashboard-widgets-grid {
+    column-gap: 16px;
+    row-gap: 24px;
+  }
+
+  .dashboard-container .dashboard-widget {
+    padding: 15px;
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--shadow);
+  }
+
+  .dashboard-container .dashboard-widget-header {
+    margin-bottom: 12px;
+  }
+
+  .dashboard-container .dashboard-widget-title {
+    font-size: 16px;
+    line-height: 1.15;
+  }
+
+  .dashboard-container .section-kicker {
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+
+  .dashboard-container .dashboard-empty-state {
+    min-height: 150px;
+    padding: 18px 12px;
+  }
+
+  .dashboard-container .dashboard-empty-icon {
+    font-size: 25px;
+  }
+
+  .dashboard-container .dashboard-empty-title {
+    font-size: 13px;
+  }
+
+  .dashboard-container .dashboard-empty-desc,
+  .dashboard-container .dashboard-task-meta-row,
+  .dashboard-container .daily-stat-lbl {
+    font-size: 10px;
+  }
+
+  .dashboard-container .dashboard-task-item {
+    min-height: 42px;
+    padding: 6px 0;
+  }
+
+  .dashboard-container .dashboard-task-title {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+
+  .dashboard-container .daily-overview-top {
+    margin-bottom: 14px;
+  }
+
+  .dashboard-container .daily-overview-date {
+    font-size: 18px;
+  }
+
+  .dashboard-container .daily-stats-grid {
+    gap: 7px;
+  }
+
+  .dashboard-container .daily-stat-tile {
+    min-height: 58px;
+    padding: 8px;
+  }
+
+  .dashboard-container .daily-stat-val {
+    font-size: 24px;
+  }
+
+  .dashboard-container .daily-progress-section {
+    margin-top: 10px;
+  }
+
+  .dashboard-container .upcoming-content-scroll,
+  .dashboard-container .todays-focus-list,
+  .dashboard-container .habits-checklist {
+    max-height: 235px;
+  }
+
+  .dashboard-container .mini-cal-cell {
+    min-height: 30px;
+  }
+
+  .dashboard-container .mini-cal-footer {
+    margin-top: 9px;
+    padding-top: 9px;
+  }
+
+  .dashboard-container .habits-card {
+    padding: 15px;
+  }
+
+  .dashboard-container .habits-header {
+    margin-bottom: 10px;
+  }
+
+  .dashboard-container .habit-row {
+    min-height: 42px;
+    padding: 6px 0;
+  }
+
+  .dashboard-container .habit-name {
+    font-size: 11px;
+  }
+
+  .dashboard-container .habit-desc-preview,
+  .dashboard-container .habit-schedule-sub,
+  .dashboard-container .weekly-stat-label {
+    font-size: 10px;
+  }
+
+  .dashboard-container .weekly-progress-body {
+    gap: 12px;
+  }
+
+  .dashboard-container .weekly-stat-box {
+    padding: 8px;
+  }
+
+  .dashboard-container .weekly-stat-num {
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 1199px) {
+  .dashboard-container .dashboard-widgets-grid {
+    column-gap: 16px;
+    row-gap: 24px;
+  }
+
+  .dashboard-container .dashboard-widget,
+  .dashboard-container .habits-card {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .dashboard-container .dashboard-widgets-grid {
+    row-gap: 24px;
+  }
+
+  .dashboard-container .daily-overview-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .dashboard-container .daily-overview-date {
+    font-size: 18px;
+    line-height: 1.12;
+  }
+
+  .dashboard-container .daily-overview-top .dashboard-quick-add-btn {
+    min-height: 38px;
+    padding: 8px 10px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .dashboard-container .daily-stats-grid {
+    gap: 8px;
+  }
+
+  .dashboard-container .daily-stat-tile {
+    min-height: 56px;
+    padding: 9px;
+  }
+
+  .dashboard-container .daily-progress-section {
+    margin-top: 14px;
+  }
+}
+
+@media (max-width: 1199px) {
+  .dashboard-container .dashboard-grid-item {
+    grid-row-end: auto !important;
+  }
+  .dashboard-container .dashboard-widgets-grid {
+    grid-auto-rows: auto;
+  }
+}
+
+/* True compact masonry presentation: cards flow independently per column. */
+@media (min-width: 601px) {
+  .dashboard-container .dashboard-widgets-grid {
+    display: block;
+    column-gap: 16px;
+    column-fill: balance;
+  }
+
+  .dashboard-container .dashboard-columns-1 { column-count: 1; }
+  .dashboard-container .dashboard-columns-2 { column-count: 2; }
+  .dashboard-container .dashboard-columns-3 { column-count: 3; }
+  .dashboard-container .dashboard-columns-4 { column-count: 4; }
+
+  .dashboard-container .dashboard-grid-item {
+    display: inline-block;
+    width: 100%;
+    margin: 0 0 24px;
+    break-inside: avoid;
+    vertical-align: top;
+  }
+}
+
+@media (max-width: 600px) {
+  .dashboard-container .dashboard-widgets-grid {
+    display: block;
+  }
+
+  .dashboard-container .dashboard-grid-item {
+    display: block;
+    width: 100%;
+    margin-bottom: 24px;
+  }
+}
+
+@media (min-width: 1200px) and (max-height: 820px) {
+  .dashboard-container .dashboard-widget {
+    padding: 11px;
+  }
+
+  .dashboard-container .dashboard-widget-header {
+    margin-bottom: 7px;
+  }
+
+  .dashboard-container .upcoming-content-scroll,
+  .dashboard-container .todays-focus-list,
+  .dashboard-container .habits-checklist {
+    max-height: 185px;
+  }
+
+  .dashboard-container .daily-stat-tile {
+    min-height: 46px;
+    padding: 6px;
+  }
+}
+
+/* Keep the navigation hierarchy quieter than the dashboard content. */
+.dashboard-workspace-container .sidebar-nav-item,
+.dashboard-workspace-container .sidebar-calendar-day {
+  font-size: 11px;
+}
+
+.dashboard-workspace-container .sidebar-section-title {
+  font-size: 10px;
+}

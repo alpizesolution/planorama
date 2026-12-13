@@ -100,6 +100,8 @@ export function DashboardView({
   allCalendarConfigs,
 }: DashboardViewProps) {
   const [isCustomizeModalOpen, setIsCustomizeModalOpen] = useState(false);
+  const [dashboardColumns, setDashboardColumns] = useState<1 | 2 | 3 | 4>(3);
+  const [widgetRowSpans, setWidgetRowSpans] = useState<Record<string, number>>({});
   const [directDraggedId, setDirectDraggedId] = useState<DashboardWidgetId | null>(null);
   const [directDragOverId, setDirectDragOverId] = useState<DashboardWidgetId | null>(null);
 
@@ -116,6 +118,20 @@ export function DashboardView({
   } | null>(null);
 
   const gridRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("planorama.dashboard.columns");
+    if (saved === "1" || saved === "2" || saved === "3" || saved === "4") {
+      setDashboardColumns(Number(saved) as 1 | 2 | 3 | 4);
+    }
+  }, []);
+
+  function handleDashboardColumnsChange(value: string) {
+    if (!(["1", "2", "3", "4"] as const).includes(value as "1" | "2" | "3" | "4")) return;
+    const columns = Number(value) as 1 | 2 | 3 | 4;
+    setDashboardColumns(columns);
+    window.localStorage.setItem("planorama.dashboard.columns", value);
+  }
 
   // Ref to hold mutable drag session
   const resizeSessionRef = useRef<{
@@ -141,6 +157,36 @@ export function DashboardView({
   const activeWidgets = useMemo(() => {
     return resolvedWidgets.filter((w) => w.visible);
   }, [resolvedWidgets]);
+
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid || typeof ResizeObserver === "undefined") return;
+
+    const rowUnit = 8;
+    const gap = 14;
+    const measure = () => {
+      const next: Record<string, number> = {};
+      grid.querySelectorAll<HTMLElement>(".dashboard-grid-item").forEach((item) => {
+        const height = item.getBoundingClientRect().height;
+        const idClass = Array.from(item.classList).find(
+          (className) => className.startsWith("item-") && className !== "dashboard-grid-item"
+        );
+        if (!idClass) return;
+        next[idClass.slice("item-".length).replace(/-/g, "_")] = Math.max(
+          1,
+          Math.ceil((height + gap) / (rowUnit + gap))
+        );
+      });
+      setWidgetRowSpans((current) =>
+        JSON.stringify(current) === JSON.stringify(next) ? current : next
+      );
+    };
+
+    const observer = new ResizeObserver(measure);
+    grid.querySelectorAll<HTMLElement>(".dashboard-grid-item").forEach((item) => observer.observe(item));
+    measure();
+    return () => observer.disconnect();
+  }, [activeWidgets, dashboardColumns]);
 
   // Clear selection on background click
   useEffect(() => {
@@ -479,6 +525,7 @@ export function DashboardView({
       <div
         key={w.id}
         className={itemClass}
+        style={{ gridRowEnd: `span ${widgetRowSpans[w.id] || 1}` }}
         onClick={() => setSelectedWidgetId(w.id)}
         onDragOver={(e) => handleDirectDragOver(w.id, e)}
         onDrop={(e) => handleDirectDrop(w.id, e)}
@@ -581,6 +628,19 @@ export function DashboardView({
         </div>
 
         <div className="dashboard-header-actions">
+          <label className="dashboard-columns-control">
+            <span>Columns</span>
+            <select
+              value={dashboardColumns}
+              onChange={(event) => handleDashboardColumnsChange(event.target.value)}
+              aria-label="Dashboard columns"
+            >
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+            </select>
+          </label>
           <button
             type="button"
             id="dashboard-customize-btn"
@@ -623,7 +683,7 @@ export function DashboardView({
           </div>
         </div>
       ) : (
-        <div className="dashboard-widgets-grid" ref={gridRef}>
+        <div className={`dashboard-widgets-grid dashboard-columns-${dashboardColumns}`} ref={gridRef}>
           {activeWidgets.map((w) => renderGridItem(w))}
         </div>
       )}
@@ -639,6 +699,8 @@ export function DashboardView({
         onRestoreDefaults={() => {
           onRestoreWidgets();
         }}
+        dashboardColumns={dashboardColumns}
+        onDashboardColumnsChange={handleDashboardColumnsChange}
       />
     </div>
   );

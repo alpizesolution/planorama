@@ -33,6 +33,8 @@ export interface DashboardCustomizationModalProps {
   widgetConfigs?: DashboardWidgetConfig[];
   onSaveWidgets: (nextWidgets: DashboardWidgetConfig[]) => void;
   onRestoreDefaults: () => void;
+  dashboardColumns: 1 | 2 | 3 | 4;
+  onDashboardColumnsChange: (columns: 1 | 2 | 3 | 4) => void;
 }
 
 export function DashboardCustomizationModal({
@@ -41,6 +43,8 @@ export function DashboardCustomizationModal({
   widgetConfigs,
   onSaveWidgets,
   onRestoreDefaults,
+  dashboardColumns,
+  onDashboardColumnsChange,
 }: DashboardCustomizationModalProps) {
   const [activeTab, setActiveTab] = useState<"desktop" | "mobile">("desktop");
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -210,13 +214,30 @@ export function DashboardCustomizationModal({
               Manage visible widgets and their order. On the dashboard, drag the edges or corner of any widget to resize it directly.
             </p>
 
+            <div className="dashboard-modal-columns-control">
+              <span>Desktop columns</span>
+              <div className="dashboard-column-options" role="group" aria-label="Desktop dashboard columns">
+                {[1, 2, 3, 4].map((columns) => (
+                  <button
+                    key={columns}
+                    type="button"
+                    className={dashboardColumns === columns ? "is-selected" : ""}
+                    onClick={() => onDashboardColumnsChange(columns as 1 | 2 | 3 | 4)}
+                    aria-pressed={dashboardColumns === columns}
+                  >
+                    {columns}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Visual Mini-Dashboard Preview Bar */}
             <div className="dashboard-visual-preview-box">
               <div className="dashboard-visual-preview-header">
                 <span>Layout Preview (12 Columns)</span>
                 <span>{activeDesktopWidgets.length} Visible Widgets</span>
               </div>
-              <div className="dashboard-visual-preview-grid">
+              <div className={`dashboard-visual-preview-grid dashboard-preview-columns-${dashboardColumns}`}>
                 {activeDesktopWidgets.map((w) => {
                   const meta = DASHBOARD_WIDGET_METADATA[w.id];
                   const colSpan = getWidgetColSpan(w);
