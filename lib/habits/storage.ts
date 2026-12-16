@@ -4,6 +4,11 @@ import { generateId } from "../schedule/id";
 export const HABITS_STORAGE_KEY = "planorama:habits:v1";
 export const CHECKINS_STORAGE_KEY = "planorama:habit-checkins:v1";
 
+/** Stable id of the seeded "Drink 8 glasses of water" starter habit — used to
+ * backfill habitType/goalCount for accounts whose stored copy predates that
+ * feature. A stable id, never the habit's (editable) display name. */
+const DEFAULT_WATER_HABIT_ID = "habit-water-1";
+
 let memoryHabits: Habit[] | null = null;
 let memoryCheckIns: HabitCheckIn[] | null = null;
 
@@ -17,7 +22,7 @@ export function getDefaultStarterHabits(): Habit[] {
   const now = new Date().toISOString();
   return [
     {
-      id: "habit-water-1",
+      id: DEFAULT_WATER_HABIT_ID,
       name: "Drink 8 glasses of water",
       icon: "💧",
       description: "Stay hydrated throughout the day",
@@ -88,10 +93,16 @@ export function validateHabit(raw: unknown): Habit {
     target: typeof item.target === "string" ? item.target.trim().slice(0, 60) : undefined,
     reminderTime: typeof item.reminderTime === "string" && /^\d{2}:\d{2}$/.test(item.reminderTime) ? item.reminderTime : undefined,
     sortOrder: typeof item.sortOrder === "number" && Number.isFinite(item.sortOrder) ? item.sortOrder : undefined,
-    habitType: item.habitType === "counter" ? "counter" : undefined,
+    // One-time read-time migration: accounts created before the counter-habit
+    // feature shipped already have this exact seeded habit (stable id, not name
+    // matching) stored without habitType/goalCount — backfill it so the water
+    // glass appears without requiring the user to delete and recreate the habit.
+    habitType: item.habitType === "counter" || id === DEFAULT_WATER_HABIT_ID ? "counter" : undefined,
     goalCount:
       typeof item.goalCount === "number" && Number.isFinite(item.goalCount) && item.goalCount > 0
         ? Math.min(999, Math.round(item.goalCount))
+        : id === DEFAULT_WATER_HABIT_ID
+        ? 8
         : undefined,
     archived: Boolean(item.archived),
     createdAt: typeof item.createdAt === "string" ? item.createdAt : now,
