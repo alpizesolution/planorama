@@ -3,7 +3,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
   min-width: 0;
   flex: 1;
   padding: 2px 2px 24px;
@@ -15,6 +15,92 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
+  flex: 0 0 auto;
+}
+
+/* ===== Desktop one-screen layout =====
+   Above 1100px the whole tracker fits the viewport below the header with no
+   page-level scrolling: the stats strip is a thin top row, and the matrix +
+   "aside" (charts/streaks/management) share the remaining height as two
+   columns, each scrolling internally if their content overflows. Below
+   1100px this collapses back to normal stacked flow that scrolls with the
+   page (tablet/mobile). */
+@media (min-width: 1100px) {
+  .page {
+    /* .main-panel contributes 16px top + 24px bottom padding outside this box
+       (see app/globals.css .main-panel) — subtract those too so the page's
+       bottom edge lands exactly at the viewport bottom instead of overflowing it. */
+    height: calc(100dvh - var(--app-header-height, 68px) - 40px);
+    min-height: 0;
+    overflow: hidden;
+    padding-bottom: 2px;
+  }
+
+  .mainGrid {
+    display: grid;
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "stats stats"
+      "matrix aside";
+    gap: 8px 10px;
+  }
+
+  .overviewGrid {
+    grid-area: stats;
+  }
+
+  .matrixPanel {
+    grid-area: matrix;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .asideStack {
+    grid-area: aside;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+    /* Without this, Chromium can size the grid's "aside" track (and so the
+       whole page) off this panel's unclamped content height instead of its
+       clamped/scrollable box, reintroducing page-level scroll even though
+       the panel itself renders correctly clipped. */
+    contain: layout;
+  }
+
+  .matrixPanel .matrixScroll {
+    overscroll-behavior: contain;
+    contain: layout;
+  }
+}
+
+.customizeAnchor {
+  position: relative;
+}
+
+.customizePanel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: max-content;
+  max-width: min(420px, 80vw);
+  padding: 10px;
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--shadow);
 }
 
 .headerTitle h1 {
@@ -155,6 +241,40 @@
 
 .habitCard.completed {
   background: #f3fff0;
+}
+
+@media (min-width: 1100px) {
+  .asideStack .habitGrid {
+    gap: 5px;
+  }
+  .asideStack .habitCard {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .asideStack .habitCardIcon {
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
+  }
+  .asideStack .habitCardName {
+    font-size: 11.5px;
+  }
+  .asideStack .habitCardMeta {
+    font-size: 10px;
+  }
+  .asideStack .checkBtn {
+    width: 28px;
+    height: 28px;
+  }
+  .asideStack .filterRow {
+    gap: 5px;
+  }
+  .asideStack .searchInput,
+  .asideStack .categoryChip,
+  .asideStack .prefToggleBtn {
+    font-size: 10.5px;
+    padding: 5px 8px;
+  }
 }
 
 .habitCardIcon {
@@ -303,10 +423,32 @@
   color: var(--pink);
 }
 
+@media (min-width: 1100px) {
+  .overviewGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .overviewTile {
+    padding: 7px 6px;
+    font-size: 10.5px;
+    line-height: 1.2;
+  }
+  .overviewTileNum {
+    font-size: 18px;
+  }
+}
+
 .streakCardGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 10px;
+}
+
+@media (min-width: 1100px) {
+  .streakCardGrid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 6px;
+  }
 }
 
 .streakCard {
@@ -320,6 +462,23 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+@media (min-width: 1100px) {
+  .streakCard {
+    padding: 7px 8px;
+    gap: 5px;
+  }
+  .streakCardMetrics {
+    gap: 4px;
+  }
+  .miniMetric {
+    padding: 3px 4px;
+    font-size: 9.5px;
+  }
+  .miniMetric b {
+    font-size: 11px;
+  }
 }
 
 .streakCard.selected {
@@ -574,6 +733,41 @@
   padding-bottom: 4px;
 }
 
+@media (min-width: 1100px) {
+  .matrixPanel h3 {
+    margin: 0 0 6px;
+    font-size: 13px;
+    flex: 0 0 auto;
+  }
+  .matrixPanel .matrixWrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 10px;
+    gap: 6px;
+  }
+  .matrixPanel .matrixScroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .matrixPanel .matrixLegend {
+    flex: 0 0 auto;
+    font-size: 9.5px;
+    gap: 6px;
+  }
+  .matrixHeaderCell,
+  .matrixCornerCell,
+  .matrixHeaderTotalCell {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--surface);
+  }
+  .matrixCornerCell {
+    z-index: 5;
+  }
+}
+
 .matrixGrid {
   display: flex;
   flex-direction: column;
@@ -780,6 +974,24 @@
   height: 72px;
 }
 
+@media (min-width: 1100px) {
+  .chartsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .chartCard {
+    padding: 7px 8px;
+    gap: 4px;
+  }
+  .chartCardTitle {
+    font-size: 10.5px;
+  }
+  .barRow,
+  .barRow[data-variant="weekly"] {
+    height: 40px;
+  }
+}
+
 .bar {
   flex: 1;
   min-width: 4px;
@@ -861,6 +1073,40 @@
 .weeklyHabitDayDot[data-active="true"] {
   background: var(--yellow);
   color: var(--ink);
+}
+
+@media (min-width: 1100px) {
+  .weeklyHabitsList {
+    gap: 4px;
+  }
+  .weeklyHabitRow {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  .weeklyHabitDayDot {
+    width: 13px;
+    height: 13px;
+    font-size: 7px;
+  }
+  .streaksSection h3,
+  .streaksSection h4,
+  .asideStack > div > h3 {
+    font-size: 12px;
+    margin: 0 0 6px;
+  }
+  .streaksSection h4 {
+    margin: 2px 0 4px;
+  }
+  .calendarCell {
+    font-size: 9.5px;
+  }
+  .heatmapCell {
+    width: 10px;
+    height: 10px;
+  }
+  .heatmapGrid {
+    grid-template-rows: repeat(7, 10px);
+  }
 }
 
 @media (max-width: 760px) {

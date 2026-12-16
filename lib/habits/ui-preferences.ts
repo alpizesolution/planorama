@@ -19,8 +19,8 @@ export type HabitsUiPreferences = {
 };
 
 export const DEFAULT_HABITS_UI_PREFERENCES: HabitsUiPreferences = {
-  density: "comfortable",
-  viewMode: "card",
+  density: "compact",
+  viewMode: "list",
   showAnalytics: true,
   visibleAnalyticsSections: [...ANALYTICS_SECTION_IDS],
 };

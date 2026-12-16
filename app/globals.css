@@ -7242,6 +7242,19 @@ html, body {
   .life-spaces-sidebar, .life-spaces-toggle { transition: none; }
 }
 
+/* The Habit Tracker page (app/components/habits/habit-tracker-page.tsx) fits
+   its own content to calc(100dvh - header - 40px) to account for
+   .main-panel's 16px/24px top/bottom padding, so the whole page never
+   scrolls. The sidebar's default height formula above only subtracts 16px,
+   which would make it ~24px taller than the tracker and reintroduce
+   page-level scroll. Match it here, scoped to this one route via
+   #habit-tracker-page so every other Life Spaces view keeps its default. */
+@media (min-width: 1100px) {
+  .life-spaces-workspace-layout:has(#habit-tracker-page) .life-spaces-sidebar {
+    height: calc(100dvh - var(--app-header-height) - 40px);
+  }
+}
+
 .month-workspace-container,
 .day-workspace-container,
 .dashboard-workspace-container {
