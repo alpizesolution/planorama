@@ -3399,6 +3399,16 @@ button.nav-item{background:transparent;cursor:pointer}
   container-name: dashboard-container;
 }
 
+/* Scoped to verified workspace scroll regions; scrolling remains enabled. */
+.planorama-scrollbar-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.planorama-scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}
+
 .dashboard-container .dashboard-greeting {
   margin: 0;
   font: 800 clamp(1.125rem, 1.5vw, 1.375rem)/1.2 var(--font-display);
@@ -16563,6 +16573,21 @@ html, body {
     margin: 0;
     grid-column: auto !important;
   }
+}
+
+/* Desktop shell scrolling: the center workspace owns vertical scrolling while
+   both navigation sidebars stay within the viewport below the header. */
+@media (min-width:769px) {
+  .app-shell { height:100dvh; min-height:100dvh; overflow:hidden; }
+  .main-panel { min-height:0; overflow:hidden; }
+  .content-single, .life-spaces-workspace-layout { height:100%; min-height:0; }
+  .life-spaces-workspace-layout { align-items:stretch; }
+  .life-spaces-sidebar { position:relative; top:auto; height:100%; max-height:none; }
+  .month-workspace-container, .day-workspace-container, .dashboard-workspace-container { height:100%; min-height:0; align-items:stretch; }
+  .calendar-sidebar-rail { position:relative; top:auto; height:100%; min-height:0; }
+  .calendar-sidebar { height:100%; min-height:0; max-height:none; overflow-y:auto; overscroll-behavior:contain; }
+  .day-workspace-main, .dashboard-workspace-main, .month-workspace-main, .workspace-main { height:100%; min-height:0; overflow-x:hidden; overflow-y:auto; }
+  .settings-workspace-page { height:100%; overflow:auto; }
 }
 
 /* Keep the application header aligned to the same sidebar/workspace rhythm. */

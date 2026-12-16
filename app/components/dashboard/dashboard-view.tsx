@@ -692,7 +692,7 @@ export function DashboardView({
   };
 
   return (
-    <div className="dashboard-container" id="dashboard-view">
+    <div className="dashboard-container planorama-scrollbar-hidden" id="dashboard-view">
       <HolidayBanner tasks={tasks} dateKey={todayKey} todayKey={todayKey} lookaheadDays={1} />
       <DashboardGreeting />
       {showYourSpaces && <YourSpacesSection colors={dashboardWidgetColors} onPlanner={onViewDay ?? onViewCalendar} onWidget={(id) => {
