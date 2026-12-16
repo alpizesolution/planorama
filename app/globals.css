@@ -5976,9 +5976,11 @@ html, body {
   overflow-x: clip;
 }
 
-.app-shell {
-  max-width: 100%;
-  overflow-x: clip;
+@media (max-width: 1024px) {
+  .app-shell {
+    max-width: 100%;
+    overflow-x: clip;
+  }
 }
 
 /* 2. Compact Sticky Header & Mobile View Switcher */
