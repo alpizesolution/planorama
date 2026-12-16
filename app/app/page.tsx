@@ -3226,7 +3226,9 @@ export default function HomePage() {
       {/* ===== TOAST ===== */}
       {toast && <div className="toast" role="status">{toast}</div>}
 
-      <footer className="page-footer"><span>MADE FOR YOUR MANY PLANS</span><span>Planorama <b>✳</b> A little more organized, a lot more you.</span></footer>
+      {view !== "habits" && (
+        <footer className="page-footer"><span>MADE FOR YOUR MANY PLANS</span><span>Planorama <b>✳</b> A little more organized, a lot more you.</span></footer>
+      )}
     </section>
 
     {/* ===== MOBILE BOTTOM NAVIGATION BAR (< 768px) ===== */}
