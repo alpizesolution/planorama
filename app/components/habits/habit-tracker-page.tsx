@@ -8,6 +8,7 @@ import {
   createHabit,
   deleteHabit,
   reorderHabits,
+  setCheckInProgress,
   toggleCheckIn,
   unarchiveHabit,
   updateHabit,
@@ -30,6 +31,7 @@ import { WeeklyHabitsSection } from "./weekly-habits-section";
 import { HabitStreakCard } from "./habit-streak-card";
 import { StreakCalendar } from "./streak-calendar";
 import { ActivityHeatmap } from "./activity-heatmap";
+import { WaterGlassTracker } from "./water-glass-tracker";
 import styles from "./habit-tracker.module.css";
 
 const ANALYTICS_SECTION_LABELS: Record<AnalyticsSectionId, string> = {
@@ -137,6 +139,13 @@ export function HabitTrackerPage({
     return new Set(checkIns.filter((c) => c.habitId === selectedHabit.id && c.completed).map((c) => c.date));
   }, [checkIns, selectedHabit]);
 
+  const selectedTodayProgress = useMemo(() => {
+    if (!selectedHabit) return 0;
+    const todayCheckIn = checkIns.find((c) => c.habitId === selectedHabit.id && c.date === todayKey);
+    if (typeof todayCheckIn?.progress === "number") return todayCheckIn.progress;
+    return todayCheckIn?.completed ? selectedHabit.goalCount ?? 8 : 0;
+  }, [checkIns, selectedHabit, todayKey]);
+
   const existingCategories = useMemo(() => {
     const set = new Set<string>();
     for (const h of habits) if (h.category) set.add(h.category);
@@ -159,6 +168,16 @@ export function HabitTrackerPage({
       showToast(completed ? `Completed for ${dateKey}` : `Undone for ${dateKey}`);
     } catch {
       onError("Failed to update check-in history.");
+    }
+  };
+
+  const handleSetProgress = async (habitId: string, dateKey: string, nextProgress: number) => {
+    try {
+      const result = await setCheckInProgress(habitId, dateKey, nextProgress);
+      await onRefresh();
+      if (result.completed) showToast(`Goal reached for ${dateKey}`);
+    } catch {
+      onError("Failed to update habit progress.");
     }
   };
 
@@ -379,6 +398,21 @@ export function HabitTrackerPage({
                     />
                   ))}
                 </div>
+
+                {selectedHabit && selectedHabit.habitType === "counter" && (
+                  <div>
+                    <h4>
+                      {selectedHabit.icon || "💧"} {selectedHabit.name} — today
+                    </h4>
+                    <WaterGlassTracker
+                      habit={selectedHabit}
+                      progress={selectedTodayProgress}
+                      goal={selectedHabit.goalCount ?? 8}
+                      onChange={(next) => void handleSetProgress(selectedHabit.id, todayKey, next)}
+                      size="lg"
+                    />
+                  </div>
+                )}
 
                 {selectedHabit && (
                   <div>

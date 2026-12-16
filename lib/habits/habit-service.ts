@@ -32,6 +32,8 @@ export async function createHabit(input: NewHabitInput): Promise<Habit> {
     target: input.target?.trim() || undefined,
     reminderTime: input.reminderTime?.trim() || undefined,
     sortOrder: input.sortOrder,
+    habitType: input.habitType,
+    goalCount: input.goalCount,
     archived: false,
     createdAt: now,
     updatedAt: now,
@@ -109,6 +111,7 @@ export async function toggleCheckIn(
 
   const checkIns = readCheckInsFromStorage();
   const existingIndex = checkIns.findIndex((c) => c.habitId === habitId && c.date === dateKey);
+  const goalCount = readHabitsFromStorage().find((h) => h.id === habitId)?.goalCount;
 
   let nextCompleted = true;
   let resultItem: HabitCheckIn;
@@ -121,6 +124,7 @@ export async function toggleCheckIn(
       ...existing,
       completed: nextCompleted,
       completedAt: now,
+      progress: goalCount !== undefined ? (nextCompleted ? goalCount : 0) : existing.progress,
     };
     checkIns[existingIndex] = resultItem;
   } else {
@@ -130,6 +134,7 @@ export async function toggleCheckIn(
       date: dateKey,
       completed: true,
       completedAt: now,
+      progress: goalCount !== undefined ? goalCount : undefined,
     };
     checkIns.push(resultItem);
   }
@@ -150,6 +155,7 @@ export async function setCheckIn(
 
   const checkIns = readCheckInsFromStorage();
   const existingIndex = checkIns.findIndex((c) => c.habitId === habitId && c.date === dateKey);
+  const goalCount = readHabitsFromStorage().find((h) => h.id === habitId)?.goalCount;
   const now = new Date().toISOString();
 
   let item: HabitCheckIn;
@@ -158,6 +164,7 @@ export async function setCheckIn(
       ...checkIns[existingIndex],
       completed,
       completedAt: now,
+      progress: goalCount !== undefined ? (completed ? goalCount : 0) : checkIns[existingIndex].progress,
     };
     checkIns[existingIndex] = item;
   } else {
@@ -167,7 +174,47 @@ export async function setCheckIn(
       date: dateKey,
       completed,
       completedAt: now,
+      progress: goalCount !== undefined ? (completed ? goalCount : 0) : undefined,
     };
+    checkIns.push(item);
+  }
+
+  writeCheckInsToStorage(checkIns);
+  return item;
+}
+
+/**
+ * Sets a counter habit's numeric progress for a given day (e.g. glasses of
+ * water drunk so far). Clamps to [0, habit.goalCount] and derives `completed`
+ * from whether progress reached the goal, keeping streak/calendar math (which
+ * only reads `completed`) correct for free. Falls back to a goal of 8 if the
+ * habit has no configured goalCount.
+ */
+export async function setCheckInProgress(
+  habitId: string,
+  dateKey: string,
+  progress: number
+): Promise<HabitCheckIn> {
+  if (!habitId) throw new Error("habitId is required");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+    throw new Error("dateKey must be in YYYY-MM-DD format");
+  }
+
+  const habit = readHabitsFromStorage().find((h) => h.id === habitId);
+  const goalCount = habit?.goalCount ?? 8;
+  const clamped = Math.max(0, Math.min(goalCount, Math.round(progress)));
+
+  const checkIns = readCheckInsFromStorage();
+  const existingIndex = checkIns.findIndex((c) => c.habitId === habitId && c.date === dateKey);
+  const now = new Date().toISOString();
+  const completed = clamped >= goalCount;
+
+  let item: HabitCheckIn;
+  if (existingIndex >= 0) {
+    item = { ...checkIns[existingIndex], completed, completedAt: now, progress: clamped };
+    checkIns[existingIndex] = item;
+  } else {
+    item = { id: `${habitId}:${dateKey}`, habitId, date: dateKey, completed, completedAt: now, progress: clamped };
     checkIns.push(item);
   }
 

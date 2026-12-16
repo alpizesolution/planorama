@@ -24,6 +24,8 @@ export function getDefaultStarterHabits(): Habit[] {
       scheduleType: "everyday",
       customDays: [0, 1, 2, 3, 4, 5, 6],
       target: "8 glasses",
+      habitType: "counter",
+      goalCount: 8,
       archived: false,
       createdAt: now,
       updatedAt: now,
@@ -86,6 +88,11 @@ export function validateHabit(raw: unknown): Habit {
     target: typeof item.target === "string" ? item.target.trim().slice(0, 60) : undefined,
     reminderTime: typeof item.reminderTime === "string" && /^\d{2}:\d{2}$/.test(item.reminderTime) ? item.reminderTime : undefined,
     sortOrder: typeof item.sortOrder === "number" && Number.isFinite(item.sortOrder) ? item.sortOrder : undefined,
+    habitType: item.habitType === "counter" ? "counter" : undefined,
+    goalCount:
+      typeof item.goalCount === "number" && Number.isFinite(item.goalCount) && item.goalCount > 0
+        ? Math.min(999, Math.round(item.goalCount))
+        : undefined,
     archived: Boolean(item.archived),
     createdAt: typeof item.createdAt === "string" ? item.createdAt : now,
     updatedAt: typeof item.updatedAt === "string" ? item.updatedAt : now,
@@ -114,6 +121,10 @@ export function validateCheckIn(raw: unknown): HabitCheckIn {
     date: item.date,
     completed: Boolean(item.completed),
     completedAt: typeof item.completedAt === "string" ? item.completedAt : now,
+    progress:
+      typeof item.progress === "number" && Number.isFinite(item.progress) && item.progress >= 0
+        ? Math.round(item.progress)
+        : undefined,
   };
 }
 

@@ -20,9 +20,11 @@ import {
   updateHabit,
   getCheckIns,
   toggleCheckIn,
+  setCheckInProgress,
 } from "@/lib/habits/habit-service";
 import { calculateHabitStats, isHabitScheduledForDate } from "@/lib/habits/streak-utils";
 import type { HabitTrackerScrollTarget } from "@/app/components/habits/habit-tracker-page";
+import { WaterGlassTracker } from "@/app/components/habits/water-glass-tracker";
 
 const HABIT_EMOJI_SUGGESTIONS = [
   "💧", "🏃", "📚", "🧘", "💊", "🥗", "💤", "✍️",
@@ -121,6 +123,17 @@ export function DailyHabitsWidget({
     return map;
   }, [checkIns, todayKey]);
 
+  // Today's numeric progress for "counter" habits (e.g. glasses of water): habitId -> count
+  const todayProgressMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const c of checkIns) {
+      if (c.date === todayKey && typeof c.progress === "number") {
+        map.set(c.habitId, c.progress);
+      }
+    }
+    return map;
+  }, [checkIns, todayKey]);
+
   // Today's completion counts
   const totalScheduledToday = todayScheduledHabits.length;
   const completedTodayCount = todayScheduledHabits.filter(
@@ -164,6 +177,39 @@ export function DailyHabitsWidget({
       }
     } catch {
       onError?.("Could not update habit check-in. Please try again.");
+      void refreshData();
+    }
+  };
+
+  // Set numeric progress for a "counter" habit (e.g. glasses of water) for today.
+  const handleSetProgress = async (habit: Habit, nextProgress: number) => {
+    const goal = habit.goalCount ?? 8;
+    const clamped = Math.max(0, Math.min(goal, nextProgress));
+    const nowIso = new Date().toISOString();
+
+    // Optimistic UI update
+    setCheckIns((prev) => {
+      const existingIdx = prev.findIndex((c) => c.habitId === habit.id && c.date === todayKey);
+      const completed = clamped >= goal;
+      if (existingIdx >= 0) {
+        const copy = [...prev];
+        copy[existingIdx] = { ...copy[existingIdx], progress: clamped, completed, completedAt: nowIso };
+        return copy;
+      }
+      return [
+        ...prev,
+        { id: `${habit.id}:${todayKey}`, habitId: habit.id, date: todayKey, completed, completedAt: nowIso, progress: clamped },
+      ];
+    });
+
+    try {
+      const result = await setCheckInProgress(habit.id, todayKey, clamped);
+      onDataChanged?.();
+      if (result.completed) {
+        onNotify?.(`Nice work! "${habit.name}" goal reached for today`);
+      }
+    } catch {
+      onError?.("Could not update habit progress. Please try again.");
       void refreshData();
     }
   };
@@ -358,6 +404,7 @@ export function DailyHabitsWidget({
         ) : (
           todayScheduledHabits.map((habit) => {
             const isCompleted = todayCompletedMap.get(habit.id) === true;
+            const isCounter = habit.habitType === "counter";
             const stats = calculateHabitStats(habit, checkIns, todayKey);
 
             return (
@@ -366,25 +413,35 @@ export function DailyHabitsWidget({
                 className={`habit-row ${isCompleted ? "is-completed" : ""}`}
                 role="listitem"
               >
-                {/* One-tap checkbox button */}
-                <button
-                  type="button"
-                  className="habit-check-btn"
-                  onClick={() => handleToggleToday(habit)}
-                  aria-label={
-                    isCompleted
-                      ? `Mark "${habit.name}" as not completed for today`
-                      : `Check off "${habit.name}" for today`
-                  }
-                >
-                  <span className={`habit-checkbox ${isCompleted ? "checked" : ""}`}>
-                    {isCompleted ? (
-                      <CheckCircle size={22} weight="fill" color="#16a34a" />
-                    ) : (
-                      <Circle size={22} color="#78716c" />
-                    )}
-                  </span>
-                </button>
+                {/* One-tap checkbox button, or an interactive glass for counter habits */}
+                {isCounter ? (
+                  <WaterGlassTracker
+                    habit={habit}
+                    progress={todayProgressMap.get(habit.id) ?? (isCompleted ? habit.goalCount ?? 8 : 0)}
+                    goal={habit.goalCount ?? 8}
+                    onChange={(next) => void handleSetProgress(habit, next)}
+                    size="sm"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="habit-check-btn"
+                    onClick={() => handleToggleToday(habit)}
+                    aria-label={
+                      isCompleted
+                        ? `Mark "${habit.name}" as not completed for today`
+                        : `Check off "${habit.name}" for today`
+                    }
+                  >
+                    <span className={`habit-checkbox ${isCompleted ? "checked" : ""}`}>
+                      {isCompleted ? (
+                        <CheckCircle size={22} weight="fill" color="#16a34a" />
+                      ) : (
+                        <Circle size={22} color="#78716c" />
+                      )}
+                    </span>
+                  </button>
+                )}
 
                 {/* Habit Info */}
                 <div
@@ -404,7 +461,7 @@ export function DailyHabitsWidget({
                   <div className="habit-text-group">
                     <div className="habit-name-row">
                       <span className="habit-name">{habit.name}</span>
-                      {habit.target && <span className="habit-target-tag">{habit.target}</span>}
+                      {!isCounter && habit.target && <span className="habit-target-tag">{habit.target}</span>}
                     </div>
                     {habit.description && (
                       <span className="habit-desc-preview">{habit.description}</span>

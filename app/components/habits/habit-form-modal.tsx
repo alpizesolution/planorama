@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { X } from "@phosphor-icons/react";
-import type { Habit, HabitScheduleType } from "@/lib/habits/types";
+import type { Habit, HabitScheduleType, HabitTrackingType } from "@/lib/habits/types";
 import { HABIT_COLOR_SWATCHES } from "@/lib/habits/types";
 import styles from "./habit-tracker.module.css";
 
@@ -24,6 +24,8 @@ export type HabitFormSubmitValues = {
   customDays: number[];
   target?: string;
   reminderTime?: string;
+  habitType?: HabitTrackingType;
+  goalCount?: number;
 };
 
 export function HabitFormModal({
@@ -46,6 +48,8 @@ export function HabitFormModal({
   const [customDays, setCustomDays] = useState<number[]>(editingHabit?.customDays || [1, 2, 3, 4, 5]);
   const [target, setTarget] = useState(editingHabit?.target || "");
   const [reminderTime, setReminderTime] = useState(editingHabit?.reminderTime || "");
+  const isCounter = editingHabit?.habitType === "counter";
+  const [goalCount, setGoalCount] = useState(String(editingHabit?.goalCount ?? 8));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -81,6 +85,8 @@ export function HabitFormModal({
         customDays: scheduleType === "custom" ? customDays : [0, 1, 2, 3, 4, 5, 6],
         target: target.trim() || undefined,
         reminderTime: reminderTime.trim() || undefined,
+        habitType: editingHabit?.habitType,
+        goalCount: isCounter ? Math.max(1, Math.round(Number(goalCount) || 8)) : undefined,
       });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to save habit.");
@@ -239,6 +245,25 @@ export function HabitFormModal({
               className="habit-form-input"
             />
           </label>
+
+          {isCounter && (
+            <label className="habit-form-label">
+              Daily goal count
+              <input
+                type="number"
+                min={1}
+                max={999}
+                step={1}
+                value={goalCount}
+                onChange={(e) => setGoalCount(e.target.value)}
+                className="habit-form-input"
+                aria-describedby="habit-goal-count-hint"
+              />
+              <span id="habit-goal-count-hint" className={styles.habitCardMeta}>
+                This habit tracks a daily count (e.g. glasses of water). It&apos;s marked complete once the count reaches this goal.
+              </span>
+            </label>
+          )}
 
           <label className="habit-form-label">
             Reminder time (optional)

@@ -515,7 +515,9 @@
 /* ===== Calendar ===== */
 
 .calendarWrap {
-  padding: 14px;
+  width: min(320px, 100%);
+  max-width: 340px;
+  padding: 10px;
   border: var(--border);
   border-radius: var(--radius);
   background: var(--surface);
@@ -526,36 +528,42 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .calendarGrid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(7, minmax(28px, 32px));
+  justify-content: center;
+  gap: 3px;
 }
 
 .calendarWeekday {
   text-align: center;
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 800;
   color: var(--muted);
-  padding-bottom: 4px;
+  padding-bottom: 3px;
 }
 
 .calendarCell {
-  aspect-ratio: 1;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  max-height: 32px;
+  min-height: 28px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1.5px solid #e8dfd1;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   cursor: pointer;
   background: #fff;
-  gap: 2px;
+  gap: 0;
+  padding: 0;
 }
 
 .calendarCell:focus-visible {
