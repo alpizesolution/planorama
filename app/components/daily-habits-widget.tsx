@@ -22,7 +22,7 @@ import {
   toggleCheckIn,
 } from "@/lib/habits/habit-service";
 import { calculateHabitStats, isHabitScheduledForDate } from "@/lib/habits/streak-utils";
-import type { HabitsTabId } from "@/lib/calendar/view-routing";
+import type { HabitTrackerScrollTarget } from "@/app/components/habits/habit-tracker-page";
 
 const HABIT_EMOJI_SUGGESTIONS = [
   "💧", "🏃", "📚", "🧘", "💊", "🥗", "💤", "✍️",
@@ -48,8 +48,8 @@ interface DailyHabitsWidgetProps {
   onNotify?: (message: string) => void;
   onError?: (error: string) => void;
   onDataChanged?: () => void;
-  /** Navigates to the dedicated Habit Tracker page (Life Spaces), opening the given tab. */
-  onOpenHabitTracker?: (tab: HabitsTabId) => void;
+  /** Navigates to the dedicated Habit Tracker page (Life Spaces), optionally scrolling to a section. */
+  onOpenHabitTracker?: (scrollTo?: HabitTrackerScrollTarget) => void;
 }
 
 export function DailyHabitsWidget({
@@ -295,7 +295,7 @@ export function DailyHabitsWidget({
           <button
             type="button"
             className="habits-stats-toggle-btn"
-            onClick={() => onOpenHabitTracker?.("today")}
+            onClick={() => onOpenHabitTracker?.()}
             aria-label="Open the Habit Tracker page"
             title="View all habits in the Habit Tracker"
           >

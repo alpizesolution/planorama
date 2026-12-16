@@ -74,7 +74,7 @@ interface DashboardViewProps {
   priorityEmoji: (p: PlannerTask["priority"]) => string;
   onHabitsChanged?: () => void;
   /** Navigates to the dedicated Habit Tracker page (Life Spaces), opening the given tab. */
-  onOpenHabitTracker?: (tab: "today" | "all" | "streaks") => void;
+  onOpenHabitTracker?: (scrollTo?: "streaks") => void;
   itemColors?: ItemColorPreferences;
   itemStyles?: ItemStylesPreferences;
   allCalendarConfigs?: Record<string, GoogleCalendarConfig>;
