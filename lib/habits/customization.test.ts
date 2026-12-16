@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createHabit, reorderHabits, updateHabit } from "./habit-service";
 import { writeCheckInsToStorage, writeHabitsToStorage } from "./storage";
 import {
+  ANALYTICS_SECTION_IDS,
   DEFAULT_HABITS_UI_PREFERENCES,
   readHabitsUiPreferences,
   writeHabitsUiPreferences,
@@ -54,7 +55,30 @@ describe("Habit Tracker UI preferences", () => {
   });
 
   it("round-trips a written preference", () => {
-    writeHabitsUiPreferences({ density: "compact", viewMode: "list", showAnalytics: false });
-    expect(readHabitsUiPreferences()).toEqual({ density: "compact", viewMode: "list", showAnalytics: false });
+    writeHabitsUiPreferences({
+      density: "compact",
+      viewMode: "list",
+      showAnalytics: false,
+      visibleAnalyticsSections: ["matrix", "heatmap"],
+    });
+    expect(readHabitsUiPreferences()).toEqual({
+      density: "compact",
+      viewMode: "list",
+      showAnalytics: false,
+      visibleAnalyticsSections: ["matrix", "heatmap"],
+    });
+  });
+
+  it("falls back to every section visible when visibleAnalyticsSections is missing or invalid, even without storage (in-memory fallback)", () => {
+    // This repo's vitest environment is "node", so no global localStorage exists here —
+    // writeHabitsUiPreferences falls back to its in-memory cache, which must be
+    // normalized the same way a storage-backed read is, so invalid input can't leak through.
+    writeHabitsUiPreferences({
+      density: "comfortable",
+      viewMode: "card",
+      showAnalytics: true,
+      visibleAnalyticsSections: "not-an-array" as unknown as typeof ANALYTICS_SECTION_IDS,
+    });
+    expect(readHabitsUiPreferences().visibleAnalyticsSections).toEqual(ANALYTICS_SECTION_IDS);
   });
 });

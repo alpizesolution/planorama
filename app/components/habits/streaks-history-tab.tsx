@@ -4,9 +4,14 @@ import { useMemo, useState } from "react";
 import type { Habit, HabitCheckIn } from "@/lib/habits/types";
 import { calculateHabitsOverview } from "@/lib/habits/streak-calendar-utils";
 import { getHabitStartDateKey, getPastDays, isHabitScheduledForDate } from "@/lib/habits/streak-utils";
+import { buildMonthlyMatrix } from "@/lib/habits/monthly-matrix-utils";
+import type { AnalyticsSectionId, HabitsDensity } from "@/lib/habits/ui-preferences";
 import { HabitStreakCard } from "./habit-streak-card";
 import { StreakCalendar } from "./streak-calendar";
 import { ActivityHeatmap } from "./activity-heatmap";
+import { MonthlyMatrix } from "./monthly-matrix";
+import { DailyProgressChart, WeeklyProgressChart } from "./progress-charts";
+import { WeeklyHabitsSection } from "./weekly-habits-section";
 import styles from "./habit-tracker.module.css";
 
 export function StreaksHistoryTab({
@@ -15,6 +20,8 @@ export function StreaksHistoryTab({
   todayKey,
   weekStartsOn,
   showAnalytics,
+  density,
+  visibleAnalyticsSections,
   onToggleCheckIn,
 }: {
   habits: Habit[];
@@ -22,6 +29,8 @@ export function StreaksHistoryTab({
   todayKey: string;
   weekStartsOn: 0 | 1 | 6;
   showAnalytics: boolean;
+  density: HabitsDensity;
+  visibleAnalyticsSections: AnalyticsSectionId[];
   onToggleCheckIn: (habitId: string, dateKey: string) => Promise<void> | void;
 }) {
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
@@ -30,8 +39,15 @@ export function StreaksHistoryTab({
     () => habits.find((h) => h.id === selectedHabitId) || null,
     [habits, selectedHabitId]
   );
+  const sectionVisible = (id: AnalyticsSectionId) => visibleAnalyticsSections.includes(id);
 
   const overview = useMemo(() => calculateHabitsOverview(habits, checkIns, todayKey), [habits, checkIns, todayKey]);
+
+  const today = useMemo(() => new Date(), []);
+  const currentMonthMatrix = useMemo(
+    () => buildMonthlyMatrix(activeHabits, checkIns, today.getFullYear(), today.getMonth(), todayKey, weekStartsOn),
+    [activeHabits, checkIns, today, todayKey, weekStartsOn]
+  );
 
   const past30Days = useMemo(() => getPastDays(30, todayKey), [todayKey]);
   const selectedCompletedDates = useMemo(() => {
@@ -88,11 +104,39 @@ export function StreaksHistoryTab({
         </div>
       </div>
 
-      {showAnalytics && (
+      {showAnalytics && sectionVisible("matrix") && (
         <div>
-          <h3>Monthly streak calendar</h3>
+          <h3>Monthly habit matrix</h3>
+          <MonthlyMatrix
+            habits={activeHabits}
+            checkIns={checkIns}
+            todayKey={todayKey}
+            weekStartsOn={weekStartsOn}
+            density={density}
+            onToggleCheckIn={onToggleCheckIn}
+          />
+        </div>
+      )}
+
+      {showAnalytics && (sectionVisible("dailyProgress") || sectionVisible("weeklyProgress")) && (
+        <div className={styles.chartsGrid}>
+          {sectionVisible("dailyProgress") && <DailyProgressChart columns={currentMonthMatrix.columns} />}
+          {sectionVisible("weeklyProgress") && <WeeklyProgressChart weekGroups={currentMonthMatrix.weekGroups} />}
+        </div>
+      )}
+
+      {sectionVisible("weeklyHabits") && (
+        <div>
+          <h3>Weekly habits</h3>
+          <WeeklyHabitsSection habits={activeHabits} checkIns={checkIns} todayKey={todayKey} />
+        </div>
+      )}
+
+      {showAnalytics && selectedHabit && (
+        <div>
+          <h3>Focused habit calendar — {selectedHabit.icon || "✨"} {selectedHabit.name}</h3>
           <StreakCalendar
-            habits={selectedHabit ? [selectedHabit] : activeHabits}
+            habits={[selectedHabit]}
             checkIns={checkIns}
             todayKey={todayKey}
             weekStartsOn={weekStartsOn}
@@ -100,7 +144,7 @@ export function StreaksHistoryTab({
         </div>
       )}
 
-      {showAnalytics && (
+      {showAnalytics && sectionVisible("heatmap") && (
         <div>
           <h3>Habit activity heatmap</h3>
           <ActivityHeatmap habits={activeHabits} checkIns={checkIns} todayKey={todayKey} />

@@ -14,9 +14,11 @@ import {
 } from "@/lib/habits/habit-service";
 import { HABITS_TABS, type HabitsTabId } from "@/lib/calendar/view-routing";
 import {
+  ANALYTICS_SECTION_IDS,
   DEFAULT_HABITS_UI_PREFERENCES,
   readHabitsUiPreferences,
   writeHabitsUiPreferences,
+  type AnalyticsSectionId,
   type HabitsDensity,
   type HabitsViewMode,
 } from "@/lib/habits/ui-preferences";
@@ -30,6 +32,14 @@ const TAB_ICONS: Record<HabitsTabId, typeof SquaresFour> = {
   today: SquaresFour,
   all: ListChecks,
   streaks: ChartBar,
+};
+
+const ANALYTICS_SECTION_LABELS: Record<AnalyticsSectionId, string> = {
+  matrix: "Matrix",
+  dailyProgress: "Daily progress",
+  weeklyProgress: "Weekly progress",
+  weeklyHabits: "Weekly habits",
+  heatmap: "Heatmap",
 };
 
 export function HabitTrackerPage({
@@ -67,6 +77,12 @@ export function HabitTrackerPage({
       writeHabitsUiPreferences(next);
       return next;
     });
+  };
+
+  const toggleAnalyticsSection = (id: AnalyticsSectionId) => {
+    const current = uiPrefs.visibleAnalyticsSections;
+    const next = current.includes(id) ? current.filter((s) => s !== id) : [...current, id];
+    updatePrefs({ visibleAnalyticsSections: next });
   };
 
   const existingCategories = useMemo(() => {
@@ -219,7 +235,27 @@ export function HabitTrackerPage({
 
       {activeTab === "streaks" && (
         <>
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <div className={styles.filterRow} style={{ justifyContent: "flex-end" }}>
+            <button
+              type="button"
+              className={`${styles.prefToggleBtn} ${uiPrefs.density === "compact" ? "active" : ""}`}
+              onClick={() => updatePrefs({ density: uiPrefs.density === "compact" ? "comfortable" : "compact" })}
+              aria-pressed={uiPrefs.density === "compact"}
+            >
+              {uiPrefs.density === "compact" ? "Comfortable density" : "Compact density"}
+            </button>
+            {uiPrefs.showAnalytics &&
+              ANALYTICS_SECTION_IDS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`${styles.categoryChip} ${uiPrefs.visibleAnalyticsSections.includes(id) ? "active" : ""}`}
+                  onClick={() => toggleAnalyticsSection(id)}
+                  aria-pressed={uiPrefs.visibleAnalyticsSections.includes(id)}
+                >
+                  {ANALYTICS_SECTION_LABELS[id]}
+                </button>
+              ))}
             <button
               type="button"
               className={`${styles.prefToggleBtn} ${uiPrefs.showAnalytics ? "active" : ""}`}
@@ -235,6 +271,8 @@ export function HabitTrackerPage({
             todayKey={todayKey}
             weekStartsOn={weekStartsOn}
             showAnalytics={uiPrefs.showAnalytics}
+            density={uiPrefs.density}
+            visibleAnalyticsSections={uiPrefs.visibleAnalyticsSections}
             onToggleCheckIn={handleToggleCheckIn}
           />
         </>
