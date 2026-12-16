@@ -103,13 +103,11 @@ import {
 } from "@/app/components/settings/settings-workspace";
 import {
   type AppView,
-  type HabitsTabId,
   DEFAULT_VIEW,
-  DEFAULT_HABITS_TAB,
   resolveViewFromUrl,
   buildViewRelativeUrl,
 } from "@/lib/calendar/view-routing";
-import { HabitTrackerPage } from "@/app/components/habits/habit-tracker-page";
+import { HabitTrackerPage, type HabitTrackerScrollTarget } from "@/app/components/habits/habit-tracker-page";
 import type { NavigableLifeSpaceId } from "@/app/components/life-spaces/life-spaces-sidebar";
 import {
   TASK_OPTIONS,
@@ -382,14 +380,13 @@ export default function HomePage() {
   const [calendarFilter] = useState("");
   const [settingsSection, setSettingsSection] = useState<SettingsSectionId>("general");
   const [previousView, setPreviousView] = useState<AppView>(DEFAULT_VIEW);
-  const [habitsTab, setHabitsTab] = useState<HabitsTabId>(DEFAULT_HABITS_TAB);
   const [previousCalendarView, setPreviousCalendarView] = useState<AppView>("month");
+  const [habitsScrollTarget, setHabitsScrollTarget] = useState<HabitTrackerScrollTarget | null>(null);
 
-  const syncViewUrl = useCallback((nextView: AppView, nextSection?: SettingsSectionId, nextTab?: HabitsTabId) => {
+  const syncViewUrl = useCallback((nextView: AppView, nextSection?: SettingsSectionId) => {
     if (typeof window === "undefined") return;
     const nextRelativeUrl = buildViewRelativeUrl(nextView, {
       section: nextSection,
-      tab: nextTab,
       currentSearch: window.location.search,
       pathname: window.location.pathname,
     });
@@ -415,10 +412,10 @@ export default function HomePage() {
         syncViewUrl(target);
       } else if (id === "habits") {
         setView("habits");
-        syncViewUrl("habits", undefined, habitsTab);
+        syncViewUrl("habits");
       }
     },
-    [CALENDAR_VIEW_IDS, previousCalendarView, habitsTab, syncViewUrl]
+    [CALENDAR_VIEW_IDS, previousCalendarView, syncViewUrl]
   );
 
   const activeLifeSpaceId: NavigableLifeSpaceId | null = useMemo(() => {
@@ -427,14 +424,6 @@ export default function HomePage() {
     if (CALENDAR_VIEW_IDS.has(view)) return "calendar";
     return null;
   }, [view, CALENDAR_VIEW_IDS]);
-
-  const changeHabitsTab = useCallback(
-    (tab: HabitsTabId) => {
-      setHabitsTab(tab);
-      syncViewUrl("habits", undefined, tab);
-    },
-    [syncViewUrl]
-  );
 
   // Remember the last calendar-family view so the Life Spaces "Calendar" button returns to it.
   useEffect(() => {
@@ -1039,13 +1028,10 @@ export default function HomePage() {
   // Listen for browser back/forward navigation (popstate)
   useEffect(() => {
     function handlePopState() {
-      const { view: targetView, section: targetSection, tab: targetTab } = resolveViewFromUrl(window.location.search);
+      const { view: targetView, section: targetSection } = resolveViewFromUrl(window.location.search);
       setView(targetView);
       if (targetSection) {
         setSettingsSection(targetSection);
-      }
-      if (targetView === "habits") {
-        setHabitsTab(targetTab || DEFAULT_HABITS_TAB);
       }
     }
     window.addEventListener("popstate", handlePopState);
@@ -1056,14 +1042,11 @@ export default function HomePage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    const { view: targetView, section: targetSection, tab: targetTab } = resolveViewFromUrl(params);
+    const { view: targetView, section: targetSection } = resolveViewFromUrl(params);
     if (params.has("view") || params.has("section")) {
       setView(targetView);
       if (targetSection) {
         setSettingsSection(targetSection);
-      }
-      if (targetView === "habits") {
-        setHabitsTab(targetTab || DEFAULT_HABITS_TAB);
       }
     }
     const gcalStatus = params.get("gcal_status");
@@ -2710,8 +2693,8 @@ export default function HomePage() {
               checkIns={checkIns}
               todayKey={todayKey}
               weekStartsOn={preferences.weekStartsOn}
-              activeTab={habitsTab}
-              onTabChange={changeHabitsTab}
+              scrollTarget={habitsScrollTarget}
+              onScrollTargetHandled={() => setHabitsScrollTarget(null)}
               onRefresh={refreshHabits}
               showToast={showToast}
               onError={(err) => setSaveError(err)}
@@ -2845,10 +2828,10 @@ export default function HomePage() {
               priorityLabel={(p) => priorityLabel(p, preferences)}
               priorityEmoji={(p) => priorityEmoji(p, preferences)}
               onHabitsChanged={() => void refreshHabits()}
-              onOpenHabitTracker={(tab) => {
-                setHabitsTab(tab);
+              onOpenHabitTracker={(scrollTo) => {
                 setView("habits");
-                syncViewUrl("habits", undefined, tab);
+                syncViewUrl("habits");
+                if (scrollTo) setHabitsScrollTarget(scrollTo);
               }}
               itemColors={preferences.itemColors ?? DEFAULT_ITEM_COLORS}
               itemStyles={preferences.itemStyles ?? DEFAULT_ITEM_STYLES}

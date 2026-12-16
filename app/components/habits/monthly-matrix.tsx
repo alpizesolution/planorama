@@ -1,10 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { CaretLeft, CaretRight } from "@phosphor-icons/react";
-import type { Habit, HabitCheckIn } from "@/lib/habits/types";
-import { buildMonthlyMatrix, type MatrixCell } from "@/lib/habits/monthly-matrix-utils";
-import { parseDateKey } from "@/lib/habits/streak-utils";
+import { useMemo } from "react";
+import type { Habit } from "@/lib/habits/types";
+import type { MatrixCell, MonthlyMatrix as MonthlyMatrixData } from "@/lib/habits/monthly-matrix-utils";
 import type { HabitsDensity } from "@/lib/habits/ui-preferences";
 import styles from "./habit-tracker.module.css";
 
@@ -21,32 +19,19 @@ const WEEKDAY_SHORT = ["S", "M", "T", "W", "T", "F", "S"];
 
 export function MonthlyMatrix({
   habits,
-  checkIns,
+  matrix,
+  monthLabel,
   todayKey,
-  weekStartsOn,
   density,
   onToggleCheckIn,
 }: {
   habits: Habit[];
-  checkIns: HabitCheckIn[];
+  matrix: MonthlyMatrixData;
+  monthLabel: string;
   todayKey: string;
-  weekStartsOn: 0 | 1 | 6;
   density: HabitsDensity;
   onToggleCheckIn: (habitId: string, dateKey: string) => Promise<void> | void;
 }) {
-  const today = parseDateKey(todayKey);
-  const [monthOffset, setMonthOffset] = useState(0);
-
-  const viewDate = new Date(today.getFullYear(), today.getMonth() + monthOffset, 1);
-  const year = viewDate.getFullYear();
-  const month = viewDate.getMonth();
-  const monthLabel = viewDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-
-  const matrix = useMemo(
-    () => buildMonthlyMatrix(habits, checkIns, year, month, todayKey, weekStartsOn),
-    [habits, checkIns, year, month, todayKey, weekStartsOn]
-  );
-
   const cellSize = density === "compact" ? 22 : 30;
   const nameColWidth = density === "compact" ? 110 : 150;
   const gridTemplateColumns = `${nameColWidth}px repeat(${matrix.daysInMonth}, ${cellSize}px) 52px`;
@@ -67,33 +52,6 @@ export function MonthlyMatrix({
 
   return (
     <div className={styles.matrixWrap}>
-      <div className={styles.matrixToolbar}>
-        <div className={styles.calendarNav} style={{ marginBottom: 0 }}>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => setMonthOffset((v) => v - 1)}
-            aria-label="Previous month"
-          >
-            <CaretLeft size={16} weight="bold" />
-          </button>
-          <strong>{monthLabel}</strong>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => setMonthOffset((v) => v + 1)}
-            aria-label="Next month"
-          >
-            <CaretRight size={16} weight="bold" />
-          </button>
-        </div>
-        {monthOffset !== 0 && (
-          <button type="button" className={styles.prefToggleBtn} onClick={() => setMonthOffset(0)}>
-            Back to this month
-          </button>
-        )}
-      </div>
-
       <div className={styles.matrixScroll}>
         <div className={styles.matrixGrid} data-density={density} role="grid" aria-label={`Habit matrix for ${monthLabel}`}>
           <div className={styles.matrixRowLine} style={{ gridTemplateColumns }}>
