@@ -548,6 +548,321 @@
   font-size: 12.5px;
 }
 
+/* ===== Monthly Matrix ===== */
+
+.matrixWrap {
+  padding: 14px;
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.matrixToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.matrixScroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.matrixGrid {
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 100%;
+}
+
+.matrixRowLine {
+  display: grid;
+}
+
+.matrixCornerCell {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--surface);
+  border-bottom: 2px solid var(--ink);
+  border-right: 2px solid var(--ink);
+  display: flex;
+  align-items: flex-end;
+  padding: 4px 8px 6px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .3px;
+}
+
+.matrixHeaderCell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 3px 1px;
+  border-bottom: 2px solid var(--ink);
+  color: var(--muted);
+  line-height: 1.2;
+}
+
+.matrixHeaderCell[data-today="true"] {
+  color: var(--pink);
+  background: color-mix(in srgb, var(--pink) 14%, transparent);
+}
+
+.matrixHeaderTotalCell {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 4px 4px 6px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--muted);
+  border-bottom: 2px solid var(--ink);
+  border-left: 2px solid var(--ink);
+  background: var(--surface);
+}
+
+.matrixHabitCell {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  border-right: 2px solid var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: 1px solid var(--hairline, #e8dfd1);
+}
+
+.matrixHabitIcon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1.5px solid var(--ink);
+}
+
+.matrixHabitName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.matrixDayCell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 1px solid var(--hairline, #e8dfd1);
+  border-right: 1px solid #f2ede3;
+  cursor: pointer;
+  background: #fff;
+  padding: 0;
+  min-height: 28px;
+}
+
+.matrixDayCell:focus-visible {
+  outline: 2.5px solid var(--blue);
+  outline-offset: -2px;
+}
+
+.matrixDayCell[data-status="complete"] {
+  background: var(--lime);
+}
+
+.matrixDayCell[data-status="missed"] {
+  background: #ffd9d9;
+}
+
+.matrixDayCell[data-status="pending"] {
+  border-style: dashed;
+  border-color: var(--ink);
+}
+
+.matrixDayCell[data-status="unscheduled"] {
+  background: #f2ede3;
+  opacity: .45;
+  cursor: default;
+}
+
+.matrixDayCell[data-status="pre_creation"],
+.matrixDayCell[data-status="future"] {
+  background: #f8f5ee;
+  opacity: .4;
+  cursor: default;
+}
+
+.matrixDayCell[data-today="true"] {
+  box-shadow: 0 0 0 2px var(--pink) inset;
+}
+
+.matrixDayCell[data-week-parity="1"] {
+  background-color: color-mix(in srgb, var(--surface-2) 70%, #fff);
+}
+
+.matrixDayCell[data-week-parity="1"][data-status="unscheduled"],
+.matrixDayCell[data-week-parity="1"][data-status="pre_creation"],
+.matrixDayCell[data-week-parity="1"][data-status="future"] {
+  background-color: color-mix(in srgb, var(--surface-2) 40%, #f2ede3);
+}
+
+.matrixRowTotalCell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 4px;
+  border-left: 2px solid var(--ink);
+  border-bottom: 1px solid var(--hairline, #e8dfd1);
+  background: var(--surface-2);
+}
+
+.matrixLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+/* ===== Daily / weekly progress charts ===== */
+
+.chartsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.chartCard {
+  padding: 12px 14px;
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 3px 3px 0 var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chartCardTitle {
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.barRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 64px;
+}
+
+.barRow[data-variant="weekly"] {
+  gap: 6px;
+  height: 72px;
+}
+
+.bar {
+  flex: 1;
+  min-width: 4px;
+  border-radius: 3px 3px 1px 1px;
+  background: var(--lime);
+  border: 1px solid var(--ink);
+  position: relative;
+}
+
+.bar[data-empty="true"] {
+  background: #f2ede3;
+  border-color: #e8dfd1;
+}
+
+.bar[data-today="true"] {
+  outline: 2px solid var(--pink);
+  outline-offset: 1px;
+}
+
+.chartAxisRow {
+  display: flex;
+  gap: 2px;
+  font-size: 9px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.chartAxisRow[data-variant="weekly"] {
+  gap: 6px;
+}
+
+.chartAxisRow span {
+  flex: 1;
+  min-width: 4px;
+  overflow: visible;
+  white-space: nowrap;
+  position: relative;
+  z-index: 1;
+}
+
+/* ===== Weekly habits section ===== */
+
+.weeklyHabitsList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.weeklyHabitRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+
+.weeklyHabitDays {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.weeklyHabitDayDot {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8px;
+  font-weight: 800;
+  border: 1px solid var(--ink);
+  background: #fff;
+  color: var(--muted);
+}
+
+.weeklyHabitDayDot[data-active="true"] {
+  background: var(--yellow);
+  color: var(--ink);
+}
+
 @media (max-width: 760px) {
   .header {
     flex-direction: column;
