@@ -149,7 +149,7 @@ const DEFAULT_PREFERENCES: PlannerPreferences = {
   googleCalendarSync: DEFAULT_GOOGLE_SYNC_SETTINGS,
   itemColors: DEFAULT_ITEM_COLORS,
   showYourSpaces: true,
-  calendarSidebarPosition: "left",
+  calendarSidebarPosition: "right",
   lifeSpacesCollapsed: true,
 };
 
@@ -707,7 +707,10 @@ export default function HomePage() {
           dashboardWidgets: resolveDashboardWidgets(parsed.dashboardWidgets),
           dashboardWidgetColors: resolveDashboardWidgetColors(parsed.dashboardWidgetColors),
           showYourSpaces: typeof parsed.showYourSpaces === "boolean" ? parsed.showYourSpaces : false,
-          calendarSidebarPosition: parsed.calendarSidebarPosition === "right" ? "right" : "left",
+          calendarSidebarPosition:
+            parsed.calendarSidebarPosition === "left" || parsed.calendarSidebarPosition === "right"
+              ? parsed.calendarSidebarPosition
+              : DEFAULT_PREFERENCES.calendarSidebarPosition,
           lifeSpacesCollapsed: typeof parsed.lifeSpacesCollapsed === "boolean" ? parsed.lifeSpacesCollapsed : true,
           googleCalendarSync: parsed.googleCalendarSync && typeof parsed.googleCalendarSync === "object"
             ? (parsed.googleCalendarSync as GoogleCalendarSyncSettings)

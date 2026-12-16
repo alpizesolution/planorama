@@ -144,6 +144,6 @@ export const DEFAULT_PREFERENCES: PlannerPreferences = {
   dashboardWidgetColors: {},
   sidebarCollapsed: false,
   showYourSpaces: true,
-  calendarSidebarPosition: "left",
+  calendarSidebarPosition: "right",
   lifeSpacesCollapsed: true,
 };
