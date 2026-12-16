@@ -6,6 +6,7 @@ import { CalendarSidebar } from "./calendar-sidebar";
 export interface CalendarWorkspaceShellProps {
   view: string;
   sidebarOpen: boolean;
+  sidebarPosition?: "left" | "right";
   sidebarProps: ComponentProps<typeof CalendarSidebar>;
   children: React.ReactNode;
 }
@@ -25,12 +26,13 @@ export interface CalendarWorkspaceShellProps {
 export function CalendarWorkspaceShell({
   view,
   sidebarOpen,
+  sidebarPosition = "left",
   sidebarProps,
   children,
 }: CalendarWorkspaceShellProps) {
   return (
     <div
-      className={`month-workspace-container ${view}-workspace-container ${
+      className={`month-workspace-container ${view}-workspace-container sidebar-position-${sidebarPosition} ${
         sidebarOpen ? "sidebar-open" : "sidebar-collapsed"
       }`}
       id={`workspace-${view}`}

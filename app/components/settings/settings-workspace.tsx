@@ -482,6 +482,24 @@ export function SettingsWorkspace({
                         <option value="newest">Newest first</option>
                       </select>
                     </label>
+
+                    <label className="settings-field-group">
+                      <span className="settings-field-label">Calendar sidebar position</span>
+                      <select
+                        aria-label="Calendar sidebar position"
+                        className="settings-select"
+                        value={preferences.calendarSidebarPosition === "right" ? "right" : "left"}
+                        onChange={(e) =>
+                          onSavePreferences({
+                            ...preferences,
+                            calendarSidebarPosition: e.target.value as PlannerPreferences["calendarSidebarPosition"],
+                          })
+                        }
+                      >
+                        <option value="left">Left</option>
+                        <option value="right">Right</option>
+                      </select>
+                    </label>
                   </div>
                 </div>
 

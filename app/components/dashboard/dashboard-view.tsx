@@ -1,7 +1,11 @@
 "use client";
 
 import { HolidayBanner } from "../calendar/holiday-banner";
-import { useMemo, useRef, useState, useEffect } from "react";
+import { createPortal } from "react-dom";
+import { useAuth } from "@/lib/firebase/auth-context";
+import { dashboardGreeting } from "@/lib/dashboard/greeting";
+import { useMemo, useRef, useState, useEffect, useCallback } from "react";
+import type { CSSProperties } from "react";
 import {
   ArrowClockwise,
   Gear,
@@ -35,6 +39,8 @@ import { UpcomingWidget } from "./upcoming-widget";
 import { MiniCalendarWidget } from "./mini-calendar-widget";
 import { WeeklyProgressWidget } from "./weekly-progress-widget";
 import { DashboardCustomizationModal } from "./dashboard-customization-modal";
+import { PomodoroWidget } from "../pomodoro/pomodoro-widget";
+import { YourSpacesSection } from "./your-spaces-section";
 
 import type { ItemColorPreferences, ItemStylesPreferences } from "@/lib/calendar/item-color";
 import type { GoogleCalendarConfig } from "@/lib/google-calendar/types";
@@ -53,6 +59,7 @@ interface DashboardViewProps {
   onEditTask: (task: PlannerTask) => void;
   onDeleteTask: (task: PlannerTask) => void;
   onViewCalendar: () => void;
+  onViewDay?: () => void;
   onOpenPreferences: () => void;
   onRestoreWidgets: () => void;
   onSaveWidgetConfigs?: (nextWidgets: DashboardWidgetConfig[]) => void;
@@ -69,6 +76,42 @@ interface DashboardViewProps {
   itemColors?: ItemColorPreferences;
   itemStyles?: ItemStylesPreferences;
   allCalendarConfigs?: Record<string, GoogleCalendarConfig>;
+  showYourSpaces?: boolean;
+  onShowYourSpacesChange?: (value: boolean) => void;
+  dashboardWidgetColors?: Record<string, string>;
+  onDashboardWidgetColorsChange?: (value: Record<string, string>) => void;
+}
+
+function DashboardGreeting() {
+  const { user } = useAuth();
+  const [hour, setHour] = useState<number | null>(null);
+
+  useEffect(() => {
+    let timer: number;
+    function refresh() {
+      window.clearTimeout(timer);
+      const now = new Date();
+      setHour(now.getHours());
+      const nextHour = new Date(now);
+      nextHour.setHours(now.getHours() + 1, 0, 0, 0);
+      timer = window.setTimeout(refresh, nextHour.getTime() - now.getTime());
+    }
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
+
+  return (
+    <>
+      <h1 className="dashboard-greeting">
+        {hour === null ? "Welcome!" : dashboardGreeting(hour, user?.displayName)}
+      </h1>
+      <p className="dashboard-greeting-subtitle">Here&apos;s what&apos;s happening in your world today.</p>
+    </>
+  );
 }
 
 export function DashboardView({
@@ -83,6 +126,7 @@ export function DashboardView({
   onEditTask,
   onDeleteTask,
   onViewCalendar,
+  onViewDay,
   onRestoreWidgets,
   onSaveWidgetConfigs,
   showToast,
@@ -98,10 +142,16 @@ export function DashboardView({
   itemColors,
   itemStyles,
   allCalendarConfigs,
+  showYourSpaces = false,
+  onShowYourSpacesChange,
+  dashboardWidgetColors = {},
+  onDashboardWidgetColorsChange,
 }: DashboardViewProps) {
   const [isCustomizeModalOpen, setIsCustomizeModalOpen] = useState(false);
+  const closeCustomization = useCallback(() => setIsCustomizeModalOpen(false), []);
   const [dashboardColumns, setDashboardColumns] = useState<1 | 2 | 3 | 4>(3);
-  const [widgetRowSpans, setWidgetRowSpans] = useState<Record<string, number>>({});
+  const [masonryColumns, setMasonryColumns] = useState<DashboardWidgetId[][]>([[]]);
+  const [renderedColumnCount, setRenderedColumnCount] = useState(1);
   const [directDraggedId, setDirectDraggedId] = useState<DashboardWidgetId | null>(null);
   const [directDragOverId, setDirectDragOverId] = useState<DashboardWidgetId | null>(null);
 
@@ -118,6 +168,22 @@ export function DashboardView({
   } | null>(null);
 
   const gridRef = useRef<HTMLDivElement | null>(null);
+  const [navHeight, setNavHeight] = useState<number | null>(null);
+
+  useEffect(() => {
+    const nav = document.querySelector(".mobile-bottom-nav");
+    function measure() {
+      setNavHeight(nav?.getBoundingClientRect().height ?? 0);
+    }
+    const observer = new ResizeObserver(measure);
+    if (nav) observer.observe(nav, { box: "border-box" });
+    window.addEventListener("resize", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("planorama.dashboard.columns");
@@ -162,31 +228,36 @@ export function DashboardView({
     const grid = gridRef.current;
     if (!grid || typeof ResizeObserver === "undefined") return;
 
-    const rowUnit = 8;
-    const gap = 14;
     const measure = () => {
-      const next: Record<string, number> = {};
+      const width = grid.getBoundingClientRect().width;
+      const nextCount = width <= 600 ? 1 : width <= 900 ? Math.min(2, dashboardColumns) : dashboardColumns;
+      setRenderedColumnCount((current) => (current === nextCount ? current : nextCount));
+      const heights = new Map<DashboardWidgetId, number>();
       grid.querySelectorAll<HTMLElement>(".dashboard-grid-item").forEach((item) => {
-        const height = item.getBoundingClientRect().height;
         const idClass = Array.from(item.classList).find(
           (className) => className.startsWith("item-") && className !== "dashboard-grid-item"
         );
-        if (!idClass) return;
-        next[idClass.slice("item-".length).replace(/-/g, "_")] = Math.max(
-          1,
-          Math.ceil((height + gap) / (rowUnit + gap))
-        );
+        if (idClass) {
+          heights.set(
+            idClass.slice("item-".length).replace(/-/g, "_") as DashboardWidgetId,
+            item.getBoundingClientRect().height
+          );
+        }
       });
-      setWidgetRowSpans((current) =>
-        JSON.stringify(current) === JSON.stringify(next) ? current : next
+      const columns = Array.from({ length: nextCount }, () => [] as DashboardWidgetId[]);
+      activeWidgets.forEach((widget, index) => {
+        columns[index % nextCount].push(widget.id);
+      });
+      setMasonryColumns((current) =>
+        JSON.stringify(current) === JSON.stringify(columns) ? current : columns
       );
     };
-
     const observer = new ResizeObserver(measure);
+    observer.observe(grid);
     grid.querySelectorAll<HTMLElement>(".dashboard-grid-item").forEach((item) => observer.observe(item));
     measure();
     return () => observer.disconnect();
-  }, [activeWidgets, dashboardColumns]);
+  }, [activeWidgets, dashboardColumns, renderedColumnCount]);
 
   // Clear selection on background click
   useEffect(() => {
@@ -482,6 +553,8 @@ export function DashboardView({
             todayKey={todayKey}
           />
         );
+      case "pomodoro":
+        return <PomodoroWidget tasks={tasks} />;
 
       default:
         return null;
@@ -524,13 +597,16 @@ export function DashboardView({
     return (
       <div
         key={w.id}
+        id={`dashboard-widget-${w.id.replace(/_/g, "-")}`}
         className={itemClass}
-        style={{ gridRowEnd: `span ${widgetRowSpans[w.id] || 1}` }}
         onClick={() => setSelectedWidgetId(w.id)}
         onDragOver={(e) => handleDirectDragOver(w.id, e)}
         onDrop={(e) => handleDirectDrop(w.id, e)}
       >
-        <div className="dashboard-widget-wrapper">
+        <div
+          className={`dashboard-widget-wrapper${dashboardWidgetColors[w.id] ? " has-dashboard-widget-color" : ""}`}
+          style={dashboardWidgetColors[w.id] ? { "--dashboard-widget-bg": dashboardWidgetColors[w.id] } as CSSProperties : undefined}
+        >
           {/* Top toolbar with clean Move handle only */}
           <div className="dashboard-widget-top-controls">
             <div
@@ -618,42 +694,13 @@ export function DashboardView({
   return (
     <div className="dashboard-container" id="dashboard-view">
       <HolidayBanner tasks={tasks} dateKey={todayKey} todayKey={todayKey} lookaheadDays={1} />
-      {/* Dashboard Page Header Toolbar with Dedicated Gear Button */}
-      <div className="dashboard-header-toolbar">
-        <div className="dashboard-header-left">
-          <span className="dashboard-kicker">COMMAND CENTER</span>
-          <div className="dashboard-title-row">
-            <h1 className="dashboard-title">Dashboard</h1>
-          </div>
-        </div>
-
-        <div className="dashboard-header-actions">
-          <label className="dashboard-columns-control">
-            <span>Columns</span>
-            <select
-              value={dashboardColumns}
-              onChange={(event) => handleDashboardColumnsChange(event.target.value)}
-              aria-label="Dashboard columns"
-            >
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
-              <option value="4">4</option>
-            </select>
-          </label>
-          <button
-            type="button"
-            id="dashboard-customize-btn"
-            className="dashboard-customize-btn neo-btn"
-            onClick={() => setIsCustomizeModalOpen(true)}
-            title="Customize dashboard visibility and order"
-            aria-label="Customize dashboard"
-          >
-            <Gear size={16} weight="bold" />
-            <span className="dashboard-customize-btn-text">Customize</span>
-          </button>
-        </div>
-      </div>
+      <DashboardGreeting />
+      {showYourSpaces && <YourSpacesSection colors={dashboardWidgetColors} onPlanner={onViewDay ?? onViewCalendar} onWidget={(id) => {
+        const targetId = id === "progress" ? "weekly-progress" : id === "habits" ? "daily-habits" : "pomodoro";
+        const target = document.getElementById(`dashboard-widget-${targetId}`);
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        else { onShowYourSpacesChange?.(true); setIsCustomizeModalOpen(true); }
+      }} />}
 
       {activeWidgets.length === 0 ? (
         <div className="dashboard-empty-all neo-card">
@@ -683,15 +730,43 @@ export function DashboardView({
           </div>
         </div>
       ) : (
-        <div className={`dashboard-widgets-grid dashboard-columns-${dashboardColumns}`} ref={gridRef}>
-          {activeWidgets.map((w) => renderGridItem(w))}
+        <div
+          className={`dashboard-widgets-grid dashboard-columns-${dashboardColumns}`}
+          ref={gridRef}
+          style={{ "--dashboard-rendered-columns": renderedColumnCount } as React.CSSProperties}
+        >
+          {masonryColumns.map((column, index) => (
+            <div className="dashboard-masonry-column" key={index}>
+              {column.map((id) => {
+                const widget = activeWidgets.find((item) => item.id === id);
+                return widget ? renderGridItem(widget) : null;
+              })}
+            </div>
+          ))}
         </div>
+      )}
+
+      {navHeight !== null && createPortal(
+        <button
+          type="button"
+          style={navHeight ? { right: 16, bottom: navHeight + 16 } : undefined}
+          id="dashboard-customize-btn"
+          className="dashboard-customize-btn"
+          aria-label="Customize dashboard"
+          title="Customize dashboard"
+          aria-haspopup="dialog"
+          aria-expanded={isCustomizeModalOpen}
+          onClick={() => setIsCustomizeModalOpen(true)}
+        >
+          <Gear size={21} weight="bold" aria-hidden="true" />
+        </button>,
+        document.body
       )}
 
       {/* Dedicated Dashboard Customization Modal (Visibility & Reorder) */}
       <DashboardCustomizationModal
         isOpen={isCustomizeModalOpen}
-        onClose={() => setIsCustomizeModalOpen(false)}
+        onClose={closeCustomization}
         widgetConfigs={widgetConfigs}
         onSaveWidgets={(next) => {
           onSaveWidgetConfigs?.(next);
@@ -700,7 +775,11 @@ export function DashboardView({
           onRestoreWidgets();
         }}
         dashboardColumns={dashboardColumns}
-        onDashboardColumnsChange={handleDashboardColumnsChange}
+        onDashboardColumnsChange={(columns) => handleDashboardColumnsChange(String(columns))}
+        showYourSpaces={showYourSpaces}
+        onShowYourSpacesChange={onShowYourSpacesChange}
+        dashboardWidgetColors={dashboardWidgetColors}
+        onDashboardWidgetColorsChange={onDashboardWidgetColorsChange}
       />
     </div>
   );

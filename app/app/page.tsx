@@ -9,7 +9,6 @@ import {
   Sun,
   X,
   CaretDown,
-  Gear,
 } from "@phosphor-icons/react";
 import {
   LayoutDashboard,
@@ -39,9 +38,11 @@ import {
 } from "@/lib/calendar/calendar-themes";
 import {
   DEFAULT_DASHBOARD_WIDGETS,
+  resolveDashboardWidgetColors,
   resolveDashboardWidgets,
 } from "@/lib/dashboard/types";
 import { CalendarWorkspaceShell } from "@/app/components/calendar/calendar-workspace-shell";
+import { LifeSpacesSidebar } from "@/app/components/life-spaces/life-spaces-sidebar";
 import { CalendarWorkspaceHeader } from "@/app/components/calendar/calendar-workspace-header";
 import { DayView } from "@/app/components/calendar/day-view";
 import { MonthView } from "@/app/components/calendar/month-view";
@@ -60,6 +61,8 @@ import {
 } from "@/lib/holidays/service";
 import type { LocalHolidayPreferences } from "@/lib/holidays/types";
 import { UserProfileButton } from "@/app/components/auth/user-profile-button";
+import { PomodoroProvider } from "@/app/components/pomodoro/pomodoro-provider";
+import { FloatingPomodoroTimer } from "@/app/components/pomodoro/floating-pomodoro-timer";
 import { HeaderViewNav } from "@/app/components/header-view-nav";
 import {
   executeTwoWaySync,
@@ -142,8 +145,12 @@ const DEFAULT_PREFERENCES: PlannerPreferences = {
   customEmojis: {},
   calendarTheme: DEFAULT_CALENDAR_THEME,
   dashboardWidgets: DEFAULT_DASHBOARD_WIDGETS,
+  dashboardWidgetColors: {},
   googleCalendarSync: DEFAULT_GOOGLE_SYNC_SETTINGS,
   itemColors: DEFAULT_ITEM_COLORS,
+  showYourSpaces: true,
+  calendarSidebarPosition: "left",
+  lifeSpacesCollapsed: true,
 };
 
 interface TaskPriorityOrgControlProps {
@@ -471,6 +478,7 @@ export default function HomePage() {
   const [googleStatus, setGoogleStatus] = useState<GoogleIntegrationStatus | null>(null);
   const [localCalendarEnabled, setLocalCalendarEnabled] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [lifeSpacesCollapsed, setLifeSpacesCollapsed] = useState(true);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
 
   // Toggle sidebar function that persists preference on desktop/tablet
@@ -697,6 +705,10 @@ export default function HomePage() {
             ? (parsed.calendarTheme as CalendarThemeSettings)
             : DEFAULT_PREFERENCES.calendarTheme,
           dashboardWidgets: resolveDashboardWidgets(parsed.dashboardWidgets),
+          dashboardWidgetColors: resolveDashboardWidgetColors(parsed.dashboardWidgetColors),
+          showYourSpaces: typeof parsed.showYourSpaces === "boolean" ? parsed.showYourSpaces : false,
+          calendarSidebarPosition: parsed.calendarSidebarPosition === "right" ? "right" : "left",
+          lifeSpacesCollapsed: typeof parsed.lifeSpacesCollapsed === "boolean" ? parsed.lifeSpacesCollapsed : true,
           googleCalendarSync: parsed.googleCalendarSync && typeof parsed.googleCalendarSync === "object"
             ? (parsed.googleCalendarSync as GoogleCalendarSyncSettings)
             : DEFAULT_PREFERENCES.googleCalendarSync,
@@ -706,6 +718,7 @@ export default function HomePage() {
           itemStyles: resolveItemStylesPreferences(parsed.itemStyles, parsed.itemColors),
         };
         setPreferences(nextPreferences);
+        setLifeSpacesCollapsed(nextPreferences.lifeSpacesCollapsed ?? true);
         if (typeof window !== "undefined" && window.innerWidth > 768 && typeof parsed.sidebarCollapsed === "boolean") {
           setSidebarOpen(!parsed.sidebarCollapsed);
         }
@@ -1206,6 +1219,7 @@ export default function HomePage() {
         customEmojis: importedPreferences.customEmojis && typeof importedPreferences.customEmojis === "object" ? (importedPreferences.customEmojis as Record<string, string>) : (preferences.customEmojis ?? {}),
         calendarTheme: importedPreferences.calendarTheme && typeof importedPreferences.calendarTheme === "object" ? (importedPreferences.calendarTheme as CalendarThemeSettings) : preferences.calendarTheme,
         dashboardWidgets: resolveDashboardWidgets(importedPreferences.dashboardWidgets ?? preferences.dashboardWidgets),
+        dashboardWidgetColors: resolveDashboardWidgetColors(importedPreferences.dashboardWidgetColors ?? preferences.dashboardWidgetColors),
         itemColors: resolveItemColorPreferences(importedPreferences.itemColors ?? preferences.itemColors),
         itemStyles: resolveItemStylesPreferences(importedPreferences.itemStyles ?? preferences.itemStyles, importedPreferences.itemColors ?? preferences.itemColors),
       };
@@ -2484,7 +2498,7 @@ export default function HomePage() {
     />
   );
 
-  return <main
+  return <PomodoroProvider><main
     className="app-shell"
     style={{
       "--calendar-theme-bg": resolvedTheme.calendarBg,
@@ -2494,7 +2508,7 @@ export default function HomePage() {
       "--calendar-task-dot": resolvedTheme.taskDotColor,
     } as React.CSSProperties}
   >
-    <header className="sticky-header" id="app-sticky-header">
+    <header className={`sticky-header ${sidebarOpen ? "sidebar-expanded" : "sidebar-collapsed"}`} id="app-sticky-header">
       <div className="sticky-header-inner">
         <div className="brand-group">
           <a
@@ -2546,24 +2560,6 @@ export default function HomePage() {
             onOpenPreferences={() => openSettings("general")}
             showToast={showToast}
           />
-          <button
-            type="button"
-            className={`header-preferences-btn ${view === "settings" ? "is-active" : ""}`}
-            onClick={() => {
-              if (view === "settings") {
-                const targetView = previousView || DEFAULT_VIEW;
-                setView(targetView);
-                syncViewUrl(targetView);
-              } else {
-                openSettings(settingsSection);
-              }
-            }}
-            aria-label="Planner preferences and customization"
-            title="Planner preferences and customization"
-          >
-            <Gear size={17} weight="bold" />
-            <span className="preferences-btn-label">Preferences</span>
-          </button>
           <div
             className="date-chip"
             role="button"
@@ -2637,9 +2633,20 @@ export default function HomePage() {
             onDeleteTemplate={deleteTemplate}
           />
         ) : (
+          <div className="life-spaces-workspace-layout">
+            <LifeSpacesSidebar
+              isCollapsed={lifeSpacesCollapsed}
+              onOpenPreferences={() => openSettings(settingsSection)}
+              onToggle={() => {
+                const next = !lifeSpacesCollapsed;
+                setLifeSpacesCollapsed(next);
+                savePreferences({ ...preferences, lifeSpacesCollapsed: next });
+              }}
+            />
           <CalendarWorkspaceShell
             view={view}
             sidebarOpen={sidebarOpen}
+            sidebarPosition={preferences.calendarSidebarPosition === "right" ? "right" : "left"}
             sidebarProps={{
               currentShownDate: view === "month" ? shownDate : miniCalendarShownDate,
               selectedDate,
@@ -2716,7 +2723,15 @@ export default function HomePage() {
                   setView("month");
                   syncViewUrl("month");
                 }}
+                onViewDay={() => {
+                  setView("day");
+                  syncViewUrl("day");
+                }}
                 onOpenPreferences={() => openSettings("dashboard")}
+              showYourSpaces={preferences.showYourSpaces}
+              onShowYourSpacesChange={(value) => savePreferences({ ...preferences, showYourSpaces: value })}
+              dashboardWidgetColors={preferences.dashboardWidgetColors}
+              onDashboardWidgetColorsChange={(value) => savePreferences({ ...preferences, dashboardWidgetColors: value })}
               onRestoreWidgets={() => {
                 savePreferences({
                   ...preferences,
@@ -2938,7 +2953,8 @@ export default function HomePage() {
               resolvedTheme={resolvedTheme}
             />
           )}
-        </CalendarWorkspaceShell>
+          </CalendarWorkspaceShell>
+          </div>
         )}
       </div>
 
@@ -3416,5 +3432,6 @@ export default function HomePage() {
         </div>
       </div>
     )}
-  </main>;
+    <FloatingPomodoroTimer />
+  </main></PomodoroProvider>;
 }

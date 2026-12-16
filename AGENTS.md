@@ -38,6 +38,14 @@ Planorama is an existing Next.js 15 application. Preserve its architecture; do n
 - Keep desktop, tablet, and mobile layouts usable; do not solve desktop layout by breaking touch controls.
 - Preserve keyboard access, labels, focus states, event propagation rules, and drag-and-drop behavior.
 
+## Design-system governance
+
+- Read [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md), [`docs/UI_COMPONENT_STANDARDS.md`](docs/UI_COMPONENT_STANDARDS.md), and [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md) before making UI changes.
+- Reuse existing design tokens, Bricolage Grotesque and Lexend typography, and the warm cream, pink, yellow, and neo-brutalist visual identity.
+- Use the documented Dopamine Dashboard palette only for appropriate expressive dashboard features.
+- Avoid unnecessary hardcoded colors and preserve responsive, keyboard-accessible behavior.
+- Do not redesign unrelated components. Obtain approval before introducing major design-system changes.
+
 ## Security and production boundaries
 
 - Never modify production Firebase data, Firestore rules, Cloudflare settings, OAuth credentials, or authentication behavior without explicit authorization.
