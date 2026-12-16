@@ -342,10 +342,18 @@ describe("Daily Habits — Service CRUD, Check-ins, and Persistence", () => {
   });
 
   it("computes habit stats dynamically via service", async () => {
-    const habit = await createHabit({
+    // Backdated createdAt (instead of createHabit()'s real-time stamp) so this
+    // fixed historical reference date falls after the habit's start date.
+    const habit: Habit = {
+      id: "vitamins-1",
       name: "Vitamins",
       scheduleType: "everyday",
-    });
+      customDays: [0, 1, 2, 3, 4, 5, 6],
+      archived: false,
+      createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-01T00:00:00.000Z",
+    };
+    writeHabitsToStorage([habit]);
 
     await setCheckIn(habit.id, "2026-10-23", true);
     await setCheckIn(habit.id, "2026-10-24", true);

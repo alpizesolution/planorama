@@ -8,29 +8,21 @@ import {
   X,
   Flame,
   PencilSimple,
-  Trash,
-  Archive,
   ChartBar,
   CaretDown,
   CaretUp,
-  ArrowCounterClockwise,
+  ListChecks,
 } from "@phosphor-icons/react";
 import type { Habit, HabitCheckIn, HabitScheduleType } from "@/lib/habits/types";
 import {
   getHabits,
   createHabit,
   updateHabit,
-  archiveHabit,
-  unarchiveHabit,
-  deleteHabit,
   getCheckIns,
   toggleCheckIn,
 } from "@/lib/habits/habit-service";
-import {
-  calculateHabitStats,
-  isHabitScheduledForDate,
-  getPastDays,
-} from "@/lib/habits/streak-utils";
+import { calculateHabitStats, isHabitScheduledForDate } from "@/lib/habits/streak-utils";
+import type { HabitsTabId } from "@/lib/calendar/view-routing";
 
 const HABIT_EMOJI_SUGGESTIONS = [
   "💧", "🏃", "📚", "🧘", "💊", "🥗", "💤", "✍️",
@@ -56,6 +48,8 @@ interface DailyHabitsWidgetProps {
   onNotify?: (message: string) => void;
   onError?: (error: string) => void;
   onDataChanged?: () => void;
+  /** Navigates to the dedicated Habit Tracker page (Life Spaces), opening the given tab. */
+  onOpenHabitTracker?: (tab: HabitsTabId) => void;
 }
 
 export function DailyHabitsWidget({
@@ -63,6 +57,7 @@ export function DailyHabitsWidget({
   onNotify,
   onError,
   onDataChanged,
+  onOpenHabitTracker,
 }: DailyHabitsWidgetProps) {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [checkIns, setCheckIns] = useState<HabitCheckIn[]>([]);
@@ -71,9 +66,7 @@ export function DailyHabitsWidget({
   // Modals & Panels
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
-  const [isStatsExpanded, setIsStatsExpanded] = useState(false);
   const [showOtherHabits, setShowOtherHabits] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
 
   // Add/Edit Form State
   const [formName, setFormName] = useState("");
@@ -105,7 +98,6 @@ export function DailyHabitsWidget({
 
   // Derived habits categories
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
-  const archivedHabits = useMemo(() => habits.filter((h) => h.archived), [habits]);
 
   // Scheduled for today vs unscheduled today
   const todayScheduledHabits = useMemo(
@@ -172,36 +164,6 @@ export function DailyHabitsWidget({
       }
     } catch {
       onError?.("Could not update habit check-in. Please try again.");
-      void refreshData();
-    }
-  };
-
-  // Toggle check-in for a historical date
-  const handleToggleDate = async (habitId: string, dateKey: string) => {
-    try {
-      const { completed } = await toggleCheckIn(habitId, dateKey);
-      setCheckIns((prev) => {
-        const existingIdx = prev.findIndex((c) => c.habitId === habitId && c.date === dateKey);
-        const now = new Date().toISOString();
-        if (existingIdx >= 0) {
-          const copy = [...prev];
-          copy[existingIdx] = { ...copy[existingIdx], completed, completedAt: now };
-          return copy;
-        }
-        return [
-          ...prev,
-          {
-            id: `${habitId}:${dateKey}`,
-            habitId,
-            date: dateKey,
-            completed,
-            completedAt: now,
-          },
-        ];
-      });
-      onNotify?.(completed ? `Completed for ${dateKey}` : `Undone for ${dateKey}`);
-    } catch {
-      onError?.("Failed to update check-in history.");
       void refreshData();
     }
   };
@@ -285,42 +247,6 @@ export function DailyHabitsWidget({
     }
   };
 
-  // Archive habit
-  const handleArchive = async (habit: Habit) => {
-    try {
-      const updated = await archiveHabit(habit.id);
-      setHabits((prev) => prev.map((h) => (h.id === updated.id ? updated : h)));
-      onNotify?.(`Archived habit "${habit.name}". Past history is preserved.`);
-    } catch {
-      onError?.("Could not archive habit.");
-    }
-  };
-
-  // Unarchive habit
-  const handleUnarchive = async (habit: Habit) => {
-    try {
-      const updated = await unarchiveHabit(habit.id);
-      setHabits((prev) => prev.map((h) => (h.id === updated.id ? updated : h)));
-      onNotify?.(`Restored habit "${habit.name}"`);
-    } catch {
-      onError?.("Could not restore habit.");
-    }
-  };
-
-  // Delete habit
-  const handleDelete = async (habit: Habit) => {
-    if (!window.confirm(`Delete habit "${habit.name}"? Historical check-ins will remain saved.`)) {
-      return;
-    }
-    try {
-      await deleteHabit(habit.id);
-      setHabits((prev) => prev.filter((h) => h.id !== habit.id));
-      onNotify?.(`Deleted habit "${habit.name}"`);
-    } catch {
-      onError?.("Could not delete habit.");
-    }
-  };
-
   // Helper for schedule badge text
   const getScheduleLabel = (habit: Habit) => {
     if (habit.scheduleType === "everyday") return "Every day";
@@ -345,9 +271,6 @@ export function DailyHabitsWidget({
     });
   }, [todayKey]);
 
-  // Past 14 days for history strip
-  const past14Days = useMemo(() => getPastDays(14, todayKey), [todayKey]);
-
   return (
     <section className="habits-card neo-card" id="daily-habits" aria-label="Daily habits tracker">
       {/* Widget Header */}
@@ -371,13 +294,23 @@ export function DailyHabitsWidget({
           </button>
           <button
             type="button"
-            className={`habits-stats-toggle-btn ${isStatsExpanded ? "active" : ""}`}
-            onClick={() => setIsStatsExpanded((prev) => !prev)}
-            aria-label={isStatsExpanded ? "Hide habit statistics" : "View habit streaks & history"}
-            title="View streaks, history & stats"
+            className="habits-stats-toggle-btn"
+            onClick={() => onOpenHabitTracker?.("today")}
+            aria-label="Open the Habit Tracker page"
+            title="View all habits in the Habit Tracker"
+          >
+            <ListChecks size={15} weight="bold" />
+            <span>View All Habits</span>
+          </button>
+          <button
+            type="button"
+            className="habits-stats-toggle-btn"
+            onClick={() => onOpenHabitTracker?.("streaks")}
+            aria-label="Open Streaks & History in the Habit Tracker"
+            title="Open the dedicated Streaks & History view"
           >
             <ChartBar size={15} weight="bold" />
-            <span>{isStatsExpanded ? "Close Stats" : "Streaks & History"}</span>
+            <span>Streaks & History</span>
           </button>
         </div>
       </div>
@@ -574,169 +507,6 @@ export function DailyHabitsWidget({
               })}
             </div>
           )}
-        </div>
-      )}
-
-      {/* Expandable History, Streaks & Statistics Section */}
-      {isStatsExpanded && (
-        <div className="habits-stats-drawer" role="region" aria-label="Habits streaks and history">
-          <div className="habits-stats-drawer-header">
-            <div>
-              <h3>Habit Streaks & History</h3>
-              <p className="habits-stats-sub">
-                Streaks respect each habit&apos;s schedule. Tap any past day in the 14-day history strip to toggle check-in records.
-              </p>
-            </div>
-            <div className="habits-stats-filters">
-              <button
-                type="button"
-                className={`stats-filter-btn ${!showArchived ? "active" : ""}`}
-                onClick={() => setShowArchived(false)}
-              >
-                Active ({activeHabits.length})
-              </button>
-              <button
-                type="button"
-                className={`stats-filter-btn ${showArchived ? "active" : ""}`}
-                onClick={() => setShowArchived(true)}
-              >
-                Archived ({archivedHabits.length})
-              </button>
-            </div>
-          </div>
-
-          <div className="habits-stats-cards-grid">
-            {(showArchived ? archivedHabits : activeHabits).map((habit) => {
-              const stats = calculateHabitStats(habit, checkIns, todayKey);
-              const completedDates = new Set(
-                checkIns.filter((c) => c.habitId === habit.id && c.completed).map((c) => c.date)
-              );
-
-              return (
-                <div key={habit.id} className="habit-stat-card">
-                  <div className="habit-stat-card-top">
-                    <div className="habit-stat-title-group">
-                      <span className="habit-icon-pill">{habit.icon || "✨"}</span>
-                      <div>
-                        <h4>{habit.name}</h4>
-                        <span className="habit-stat-schedule">
-                          {getScheduleLabel(habit)}
-                          {habit.target ? ` · Target: ${habit.target}` : ""}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="habit-stat-actions">
-                      <button
-                        type="button"
-                        className="habit-stat-btn"
-                        onClick={() => openEditModal(habit)}
-                        title="Edit habit"
-                      >
-                        <PencilSimple size={13} />
-                        <span>Edit</span>
-                      </button>
-                      {habit.archived ? (
-                        <button
-                          type="button"
-                          className="habit-stat-btn"
-                          onClick={() => handleUnarchive(habit)}
-                          title="Restore habit to active"
-                        >
-                          <ArrowCounterClockwise size={13} />
-                          <span>Restore</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="habit-stat-btn"
-                          onClick={() => handleArchive(habit)}
-                          title="Archive habit"
-                        >
-                          <Archive size={13} />
-                          <span>Archive</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="habit-stat-btn danger"
-                        onClick={() => handleDelete(habit)}
-                        title="Delete habit"
-                      >
-                        <Trash size={13} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 4 Key Stat Metrics */}
-                  <div className="habit-metrics-strip">
-                    <div className="habit-metric-box">
-                      <span className="metric-num">
-                        🔥 {stats.currentStreak}
-                      </span>
-                      <span className="metric-label">Current Streak</span>
-                    </div>
-                    <div className="habit-metric-box">
-                      <span className="metric-num">
-                        🏆 {stats.longestStreak}
-                      </span>
-                      <span className="metric-label">Best Streak</span>
-                    </div>
-                    <div className="habit-metric-box">
-                      <span className="metric-num">
-                        ✓ {stats.totalCompletions}
-                      </span>
-                      <span className="metric-label">Total Days</span>
-                    </div>
-                    <div className="habit-metric-box">
-                      <span className="metric-num">
-                        {stats.completionRate}%
-                      </span>
-                      <span className="metric-label">30d Rate</span>
-                    </div>
-                  </div>
-
-                  {/* 14-day Check-In History Strip */}
-                  <div className="habit-history-strip-container">
-                    <span className="history-strip-title">Recent 14 Days Check-In:</span>
-                    <div className="history-strip-cells">
-                      {past14Days.map((dKey) => {
-                        const isScheduled = isHabitScheduledForDate(habit, dKey);
-                        const isDone = completedDates.has(dKey);
-                        const isToday = dKey === todayKey;
-                        const [year, month, day] = dKey.split("-").map(Number);
-                        const dayObj = new Date(year, month - 1, day);
-                        const weekdayShort = WEEKDAY_NAMES[dayObj.getDay()];
-
-                        return (
-                          <button
-                            type="button"
-                            key={dKey}
-                            className={`history-cell ${isDone ? "is-done" : ""} ${
-                              !isScheduled ? "is-unscheduled" : ""
-                            } ${isToday ? "is-today" : ""}`}
-                            onClick={() => handleToggleDate(habit.id, dKey)}
-                            title={`${weekdayShort}, ${dKey}: ${
-                              isDone
-                                ? "Completed (tap to undo)"
-                                : isScheduled
-                                ? "Missed/Pending (tap to mark complete)"
-                                : "Not scheduled (tap to log)"
-                            }`}
-                          >
-                            <span className="history-cell-weekday">{weekdayShort[0]}</span>
-                            <span className="history-cell-day">{day}</span>
-                            <span className="history-cell-status">
-                              {isDone ? "✓" : isScheduled ? "·" : "—"}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         </div>
       )}
 

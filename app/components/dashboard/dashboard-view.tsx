@@ -73,6 +73,8 @@ interface DashboardViewProps {
   priorityLabel: (p: PlannerTask["priority"]) => string;
   priorityEmoji: (p: PlannerTask["priority"]) => string;
   onHabitsChanged?: () => void;
+  /** Navigates to the dedicated Habit Tracker page (Life Spaces), opening the given tab. */
+  onOpenHabitTracker?: (tab: "today" | "all" | "streaks") => void;
   itemColors?: ItemColorPreferences;
   itemStyles?: ItemStylesPreferences;
   allCalendarConfigs?: Record<string, GoogleCalendarConfig>;
@@ -139,6 +141,7 @@ export function DashboardView({
   priorityLabel,
   priorityEmoji,
   onHabitsChanged,
+  onOpenHabitTracker,
   itemColors,
   itemStyles,
   allCalendarConfigs,
@@ -508,6 +511,7 @@ export function DashboardView({
             onNotify={showToast}
             onError={onError}
             onDataChanged={onHabitsChanged}
+            onOpenHabitTracker={onOpenHabitTracker}
           />
         );
 

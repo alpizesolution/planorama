@@ -1,0 +1,572 @@
+/* Habit Tracker dedicated page — reuses global tokens (--bg, --pink, --yellow, --ink, --line, --shadow, Dopamine accents) */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  flex: 1;
+  padding: 2px 2px 24px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.headerTitle h1 {
+  margin: 2px 0 0;
+}
+
+.tabBar {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border: var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  box-shadow: 2px 2px 0 var(--shadow);
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.tabBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+  min-height: var(--min-touch-target, 44px);
+}
+
+.tabBtn:hover {
+  background: #fff;
+}
+
+.tabBtn.active {
+  background: var(--pink);
+  color: #fff;
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
+.tabBtn:focus-visible {
+  outline: 2.5px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prefToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+  background: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
+.prefToggleBtn.active {
+  background: var(--yellow);
+}
+
+/* ===== Today tab ===== */
+
+.todaySummaryRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.summaryTile {
+  padding: 12px 14px;
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+
+.summaryTileNum {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.summaryTileLabel {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .4px;
+  margin-top: 2px;
+}
+
+.habitGrid {
+  display: grid;
+  gap: 10px;
+}
+
+.habitGrid[data-view="card"] {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+.habitGrid[data-view="list"] {
+  grid-template-columns: 1fr;
+}
+
+.habitCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 3px 3px 0 var(--shadow);
+  border-left-width: 5px;
+}
+
+.habitGrid[data-density="compact"] .habitCard {
+  padding: 8px 10px;
+  gap: 8px;
+}
+
+.habitCard.completed {
+  background: #f3fff0;
+}
+
+.habitCardIcon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  font-size: 19px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 2px solid var(--ink);
+}
+
+.habitCardBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.habitCardName {
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.habitCardMeta {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.habitCardActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.checkBtn {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2.5px solid var(--ink);
+  background: #fff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.checkBtn[data-checked="true"] {
+  background: var(--lime);
+}
+
+.checkBtn:focus-visible {
+  outline: 2.5px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.streakPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 99px;
+  border: 1.5px solid var(--ink);
+  background: var(--surface-2);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ===== All Habits tab ===== */
+
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 160px;
+  padding: 9px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+  font-size: 12.5px;
+}
+
+.categoryChip {
+  padding: 6px 11px;
+  border: 1.5px solid var(--ink);
+  border-radius: 99px;
+  background: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.categoryChip.active {
+  background: var(--yellow);
+}
+
+.reorderBtn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid var(--ink);
+  border-radius: 7px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.reorderBtn:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+/* ===== Streaks & History tab ===== */
+
+.overviewGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.overviewTile {
+  padding: 14px;
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 3px 3px 0 var(--shadow);
+  text-align: center;
+}
+
+.overviewTileNum {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--pink);
+}
+
+.streakCardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.streakCard {
+  padding: 12px;
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 3px 3px 0 var(--shadow);
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.streakCard.selected {
+  border-color: var(--pink);
+  box-shadow: 3px 3px 0 var(--pink);
+}
+
+.streakCardTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.streakCardMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.miniMetric {
+  background: var(--surface-2);
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  padding: 5px 7px;
+  font-size: 11px;
+  text-align: center;
+}
+
+.miniMetric b {
+  display: block;
+  font-size: 13px;
+}
+
+/* ===== Calendar ===== */
+
+.calendarWrap {
+  padding: 14px;
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+
+.calendarNav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.calendarWeekday {
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--muted);
+  padding-bottom: 4px;
+}
+
+.calendarCell {
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1.5px solid #e8dfd1;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  background: #fff;
+  gap: 2px;
+}
+
+.calendarCell:focus-visible {
+  outline: 2.5px solid var(--blue);
+  outline-offset: 1px;
+}
+
+.calendarCell[data-outside="true"] {
+  opacity: .35;
+}
+
+.calendarCell[data-status="not_started"] {
+  background: #f2ede3;
+  opacity: .5;
+  color: var(--muted);
+  cursor: default;
+}
+
+.calendarCell[data-status="complete"] {
+  background: var(--lime);
+  border-color: var(--ink);
+}
+
+.calendarCell[data-status="partial"] {
+  background: var(--yellow);
+  border-color: var(--ink);
+}
+
+.calendarCell[data-status="missed"] {
+  background: #ffd9d9;
+  border-color: var(--ink);
+}
+
+.calendarCell[data-status="pending"] {
+  border-style: dashed;
+  border-color: var(--ink);
+}
+
+.calendarCell[data-today="true"] {
+  box-shadow: 0 0 0 2px var(--pink) inset;
+}
+
+.calendarLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.legendDot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  margin-right: 4px;
+  border: 1px solid var(--ink);
+  vertical-align: middle;
+}
+
+/* ===== Heatmap ===== */
+
+.heatmapScroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.heatmapGrid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 13px);
+  gap: 3px;
+  width: max-content;
+}
+
+.heatmapCell {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  border: 1px solid rgba(17,17,17,.15);
+}
+
+.heatmapCell[data-status="unscheduled"],
+.heatmapCell[data-status="future"] {
+  background: #f2ede3;
+  border-color: transparent;
+}
+
+.heatmapCell[data-status="not_started"] {
+  background: #f2ede3;
+  border-color: transparent;
+  opacity: .5;
+}
+
+.heatmapCell[data-status="missed"] {
+  background: #ffd9d9;
+}
+
+.heatmapCell[data-status="pending"] {
+  background: #fff;
+  border-color: var(--ink);
+  border-style: dashed;
+}
+
+.heatmapCell[data-status="partial"] {
+  background: var(--yellow);
+}
+
+.heatmapCell[data-status="complete"] {
+  background: var(--dopamine-green, #268c56);
+}
+
+.colorSwatchRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.colorSwatchBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  cursor: pointer;
+}
+
+.colorSwatchBtn[data-selected="true"] {
+  outline: 2.5px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.emptyState {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+@media (max-width: 760px) {
+  .header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .habitGrid[data-view="card"] {
+    grid-template-columns: 1fr;
+  }
+  .streakCardGrid {
+    grid-template-columns: 1fr;
+  }
+  .calendarCell {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

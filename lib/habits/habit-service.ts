@@ -24,11 +24,14 @@ export async function createHabit(input: NewHabitInput): Promise<Habit> {
     id: generateId(),
     name,
     icon: input.icon?.trim() || undefined,
+    color: input.color?.trim() || undefined,
+    category: input.category?.trim() || undefined,
     description: input.description?.trim() || undefined,
     scheduleType: input.scheduleType || "everyday",
     customDays: input.customDays && input.customDays.length > 0 ? input.customDays : [0, 1, 2, 3, 4, 5, 6],
     target: input.target?.trim() || undefined,
     reminderTime: input.reminderTime?.trim() || undefined,
+    sortOrder: input.sortOrder,
     archived: false,
     createdAt: now,
     updatedAt: now,
@@ -65,6 +68,20 @@ export async function archiveHabit(id: string): Promise<Habit> {
 
 export async function unarchiveHabit(id: string): Promise<Habit> {
   return updateHabit(id, { archived: false });
+}
+
+/**
+ * Persists a custom display order for the given habit ids by writing sequential
+ * sortOrder values. Habits not included keep their existing sortOrder.
+ */
+export async function reorderHabits(orderedIds: string[]): Promise<Habit[]> {
+  const habits = readHabitsFromStorage();
+  const orderMap = new Map(orderedIds.map((id, index) => [id, index]));
+  const nextList = habits.map((h) =>
+    orderMap.has(h.id) ? { ...h, sortOrder: orderMap.get(h.id), updatedAt: new Date().toISOString() } : h
+  );
+  writeHabitsToStorage(nextList);
+  return nextList;
 }
 
 export async function deleteHabit(id: string, purgeCheckIns = false): Promise<void> {

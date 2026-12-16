@@ -16,6 +16,18 @@ export function formatLocalDateKey(date: Date): string {
 }
 
 /**
+ * Returns the YYYY-MM-DD local date key on which a habit was created, derived from
+ * its createdAt ISO timestamp. Used to keep dates before a habit existed out of
+ * streak math and calendar/heatmap classification. Returns "" if createdAt is
+ * missing or doesn't look like a valid date, so callers treat it as "no boundary".
+ */
+export function getHabitStartDateKey(habit: Habit): string {
+  if (!habit.createdAt) return "";
+  const key = habit.createdAt.slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : "";
+}
+
+/**
  * Checks if a habit is scheduled for a specific date (Date or YYYY-MM-DD string).
  * 0 = Sunday, 1 = Monday, ..., 6 = Saturday
  */
@@ -67,6 +79,7 @@ export function calculateHabitStats(
   const isScheduledToday = isHabitScheduledForDate(habit, refDay);
   const isCompletedToday = completedDates.has(todayKey);
   const totalCompletions = completedDates.size;
+  const startKey = getHabitStartDateKey(habit);
 
   // 1. Calculate Current Streak
   let currentStreak = 0;
@@ -95,9 +108,13 @@ export function calculateHabitStats(
   const maxDaysBack = 365;
 
   while (pastDaysChecked < maxDaysBack) {
+    const dateKey = formatLocalDateKey(cursor);
+    if (startKey && dateKey < startKey) {
+      // Reached a date before the habit existed; stop without counting it as missed.
+      break;
+    }
     const isScheduled = isHabitScheduledForDate(habit, cursor);
     if (isScheduled) {
-      const dateKey = formatLocalDateKey(cursor);
       if (completedDates.has(dateKey)) {
         currentStreak++;
       } else {
@@ -129,8 +146,13 @@ export function calculateHabitStats(
   const scanCursor = new Date(earliestDate);
 
   while (scanCursor <= refDay) {
-    const isScheduled = isHabitScheduledForDate(habit, scanCursor);
     const dateKey = formatLocalDateKey(scanCursor);
+    if (startKey && dateKey < startKey) {
+      // Day before the habit existed: fully transparent, don't touch runningStreak.
+      scanCursor.setDate(scanCursor.getDate() + 1);
+      continue;
+    }
+    const isScheduled = isHabitScheduledForDate(habit, scanCursor);
     const isToday = dateKey === todayKey;
 
     if (isScheduled) {
@@ -159,9 +181,9 @@ export function calculateHabitStats(
   let windowCompletedDays = 0;
 
   for (let i = 0; i < 30; i++) {
-    if (isHabitScheduledForDate(habit, rateCursor)) {
+    const k = formatLocalDateKey(rateCursor);
+    if ((!startKey || k >= startKey) && isHabitScheduledForDate(habit, rateCursor)) {
       windowScheduledDays++;
-      const k = formatLocalDateKey(rateCursor);
       if (completedDates.has(k)) {
         windowCompletedDays++;
       }
