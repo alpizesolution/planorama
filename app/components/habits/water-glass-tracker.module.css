@@ -1,0 +1,223 @@
+/* Interactive animated glass for "counter" habits (e.g. glasses of water). */
+
+.wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wrap[data-size="lg"] {
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+
+.glassBtn {
+  position: relative;
+  display: inline-block;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  flex-shrink: 0;
+  line-height: 0;
+  transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.glassBtn:disabled {
+  cursor: not-allowed;
+}
+
+.glassBtn:hover:not(:disabled) {
+  transform: scale(1.04);
+}
+
+.glassBtn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.glassBtn:focus-visible {
+  outline: 2.5px solid var(--blue, #3b5bff);
+  outline-offset: 2px;
+}
+
+.glassSvg {
+  display: block;
+  width: 36px;
+  height: 62px;
+  overflow: visible;
+}
+
+[data-size="lg"] .glassSvg {
+  width: 96px;
+  height: 166px;
+}
+
+.glassShadow {
+  fill: var(--shadow, #111);
+}
+
+.glassBg {
+  fill: #fbfdff;
+}
+
+.waveGroup path {
+  transition: transform 0.6s cubic-bezier(0.34, 1.1, 0.4, 1);
+}
+
+.waveGroup {
+  transition: transform 0.6s cubic-bezier(0.34, 1.1, 0.4, 1);
+}
+
+.ripple {
+  fill: rgba(255, 255, 255, 0.7);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: waterRipple 0.5s ease-out forwards;
+}
+
+@keyframes waterRipple {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(5.5);
+    opacity: 0;
+  }
+}
+
+.shine rect {
+  fill: #fff;
+}
+
+.shine rect:first-child {
+  opacity: 0.4;
+}
+
+.shine rect:last-child {
+  opacity: 0.65;
+}
+
+.outlinePath {
+  fill: none;
+  stroke: var(--ink, #111);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+
+.rim {
+  fill: #fff;
+  stroke: var(--ink, #111);
+  stroke-width: 2.6;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+[data-size="lg"] .controls {
+  justify-content: center;
+}
+
+.decBtn {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border: 1.5px solid var(--ink, #111);
+  border-radius: 6px;
+  background: #fff;
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+[data-size="lg"] .decBtn {
+  width: 28px;
+  height: 28px;
+  font-size: 15px;
+}
+
+.decBtn:hover:not(:disabled) {
+  background: var(--yellow, #ffe14d);
+}
+
+.decBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.decBtn:focus-visible {
+  outline: 2.5px solid var(--blue, #3b5bff);
+  outline-offset: 1px;
+}
+
+.count {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink, #111);
+  white-space: nowrap;
+}
+
+[data-size="lg"] .count {
+  font-size: 14px;
+}
+
+.celebrate {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1.5px solid var(--ink, #111);
+  border-radius: 99px;
+  background: var(--lime, #b8f04a);
+  font-size: 11.5px;
+  font-weight: 800;
+  animation: waterCelebratePop 0.4s ease-out;
+}
+
+@keyframes waterCelebratePop {
+  0% {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waveGroup,
+  .waveGroup path {
+    transition: none;
+  }
+  .glassBtn,
+  .glassBtn:hover:not(:disabled),
+  .glassBtn:active:not(:disabled) {
+    transition: none;
+    transform: none;
+  }
+  .ripple {
+    display: none;
+    animation: none;
+  }
+  .celebrate {
+    animation: none;
+  }
+}

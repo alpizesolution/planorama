@@ -1,5 +1,14 @@
 export type HabitScheduleType = "everyday" | "weekdays" | "weekends" | "custom";
 
+/**
+ * How a habit's daily completion is tracked. "boolean" (default) is the existing
+ * tap-to-complete behavior. "counter" tracks a numeric 0..goalCount progress per
+ * day (e.g. glasses of water) and is considered complete once progress reaches
+ * goalCount. This is a stable, explicit flag — never infer counter behavior from
+ * a habit's display name.
+ */
+export type HabitTrackingType = "boolean" | "counter";
+
 export type Habit = {
   id: string;
   name: string;
@@ -15,6 +24,10 @@ export type Habit = {
   reminderTime?: string;
   /** Manual sort order for the All Habits view; lower sorts first. Falls back to createdAt order when absent. */
   sortOrder?: number;
+  /** Defaults to "boolean" when absent. */
+  habitType?: HabitTrackingType;
+  /** Daily numeric goal for "counter" habits (e.g. 8 for "8 glasses of water"). Ignored for "boolean" habits. */
+  goalCount?: number;
   archived: boolean;
   createdAt: string; // ISO string
   updatedAt: string; // ISO string
@@ -31,6 +44,8 @@ export type NewHabitInput = {
   target?: string;
   reminderTime?: string;
   sortOrder?: number;
+  habitType?: HabitTrackingType;
+  goalCount?: number;
 };
 
 /** Approved Dopamine-palette swatches offered for habit category colors. */
@@ -53,6 +68,13 @@ export type HabitCheckIn = {
   date: string; // YYYY-MM-DD local calendar date
   completed: boolean;
   completedAt: string; // ISO string
+  /**
+   * Numeric progress for that day, used by "counter" habits (e.g. glasses of
+   * water drunk so far). Absent/undefined for plain boolean habits. `completed`
+   * stays the single source of truth for streak/calendar math; `progress` is
+   * additional detail for counter-habit UI.
+   */
+  progress?: number;
 };
 
 export type HabitStats = {
