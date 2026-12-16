@@ -488,7 +488,7 @@ export function SettingsWorkspace({
                       <select
                         aria-label="Calendar sidebar position"
                         className="settings-select"
-                        value={preferences.calendarSidebarPosition === "right" ? "right" : "left"}
+                        value={preferences.calendarSidebarPosition === "left" ? "left" : "right"}
                         onChange={(e) =>
                           onSavePreferences({
                             ...preferences,
