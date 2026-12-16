@@ -22,6 +22,8 @@ import {
 } from "@phosphor-icons/react";
 import type { Icon } from "@phosphor-icons/react";
 
+export type NavigableLifeSpaceId = "dashboard" | "calendar" | "habits";
+
 type LifeSpaceItem = {
   id: string;
   label: string;
@@ -47,14 +49,23 @@ const LIFE_SPACE_ITEMS: LifeSpaceItem[] = [
   { id: "travel", label: "Travel Planner", available: false, icon: Airplane },
 ];
 
+// Life space ids that already navigate to a real destination in this app.
+const NAVIGABLE_IDS: ReadonlySet<string> = new Set<NavigableLifeSpaceId>(["dashboard", "calendar", "habits"]);
+
 export function LifeSpacesSidebar({
   isCollapsed,
   onToggle,
   onOpenPreferences,
+  activeId,
+  onNavigate,
 }: {
   isCollapsed: boolean;
   onToggle: () => void;
   onOpenPreferences: () => void;
+  /** Which navigable life space currently matches the active app view, for sidebar active state. */
+  activeId?: NavigableLifeSpaceId | null;
+  /** Called when a navigable life space item is clicked (Dashboard, Calendar, Habit Tracker). */
+  onNavigate?: (id: NavigableLifeSpaceId) => void;
 }) {
   return (
     <aside className={`life-spaces-sidebar ${isCollapsed ? "is-collapsed" : "is-expanded"}`} aria-label="Life Spaces">
@@ -78,14 +89,20 @@ export function LifeSpacesSidebar({
       <nav className="life-spaces-nav" aria-label="Life Spaces navigation">
         {LIFE_SPACE_ITEMS.map((item) => {
           const Icon = item.icon;
+          const isNavigable = item.available && NAVIGABLE_IDS.has(item.id);
+          const isActive = isNavigable && activeId === item.id;
           return (
             <button
               key={item.id}
               type="button"
-              className={`life-space-item ${item.available ? "is-available" : "is-coming-soon"}`}
+              className={`life-space-item ${item.available ? "is-available" : "is-coming-soon"} ${isActive ? "is-active" : ""}`}
               disabled={!item.available}
+              aria-current={isActive ? "page" : undefined}
               aria-label={item.available ? item.label : `${item.label}, coming soon`}
               title={isCollapsed ? `${item.label}${item.available ? "" : " — Coming soon"}` : undefined}
+              onClick={
+                isNavigable ? () => onNavigate?.(item.id as NavigableLifeSpaceId) : undefined
+              }
             >
               <Icon size={19} weight={item.available ? "bold" : "regular"} aria-hidden="true" />
               <span className="life-space-label">{item.label}</span>

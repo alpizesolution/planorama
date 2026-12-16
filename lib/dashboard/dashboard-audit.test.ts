@@ -22,6 +22,7 @@ import {
   deleteHabit,
   toggleCheckIn,
 } from "../habits/habit-service";
+import { readHabitsFromStorage, writeHabitsToStorage } from "../habits/storage";
 import { getWeekDays, toDateKey } from "../calendar/date-utils";
 import type { PlannerTask } from "../schedule/types";
 
@@ -199,6 +200,14 @@ describe("Dashboard Implementation Audit & Verification Suite", () => {
 
       expect(habit.id).toBeDefined();
 
+      // Backdate createdAt (createHabit() stamps the real current time, which is
+      // after this test's fixed historical todayKey) so pre-creation-date
+      // classification doesn't treat these fixed check-in dates as "not started".
+      const backdated = { ...habit, createdAt: "2026-10-01T00:00:00.000Z" };
+      writeHabitsToStorage(
+        readHabitsFromStorage().map((h) => (h.id === habit.id ? backdated : h))
+      );
+
       // Check-in on 3 consecutive days
       await toggleCheckIn(habit.id, "2026-10-22");
       await toggleCheckIn(habit.id, "2026-10-23");
@@ -209,7 +218,7 @@ describe("Dashboard Implementation Audit & Verification Suite", () => {
       const habitCheckIns = checkIns.filter((c) => c.habitId === habit.id);
       expect(habitCheckIns.length).toBe(3);
 
-      const stats = await getHabitStats(habit, todayKey);
+      const stats = await getHabitStats(backdated, todayKey);
       expect(stats.currentStreak).toBe(3);
       expect(stats.isCompletedToday).toBe(true);
 
@@ -217,7 +226,7 @@ describe("Dashboard Implementation Audit & Verification Suite", () => {
       const toggleOff = await toggleCheckIn(habit.id, todayKey);
       expect(toggleOff.completed).toBe(false);
 
-      const updatedStats = await getHabitStats(habit, todayKey);
+      const updatedStats = await getHabitStats(backdated, todayKey);
       expect(updatedStats.isCompletedToday).toBe(false);
 
       // Cleanup
