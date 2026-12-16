@@ -18,12 +18,15 @@ import type {
   DashboardWidgetConfig,
   DashboardWidgetId,
   DashboardWidgetHeight,
+  DashboardColorKey,
 } from "@/lib/dashboard/types";
 import {
+  DASHBOARD_COLOR_GROUPS,
   DASHBOARD_WIDGET_METADATA,
   WIDGET_WIDTH_LABELS,
   WIDGET_HEIGHT_LABELS,
   getWidgetColSpan,
+  getSelectableDashboardColors,
   resolveDashboardWidgets,
 } from "@/lib/dashboard/types";
 
@@ -33,7 +36,27 @@ export interface DashboardCustomizationModalProps {
   widgetConfigs?: DashboardWidgetConfig[];
   onSaveWidgets: (nextWidgets: DashboardWidgetConfig[]) => void;
   onRestoreDefaults: () => void;
+  dashboardColumns: 1 | 2 | 3 | 4;
+  onDashboardColumnsChange: (columns: 1 | 2 | 3 | 4) => void;
+  showYourSpaces?: boolean;
+  onShowYourSpacesChange?: (value: boolean) => void;
+  dashboardWidgetColors?: Record<string, string>;
+  onDashboardWidgetColorsChange?: (value: Record<string, string>) => void;
 }
+
+const COLOR_TARGETS: Array<{ id: DashboardColorKey; label: string; defaultColor: string }> = [
+  { id: "daily_overview", label: "Today at a Glance", defaultColor: "#ffffff" },
+  { id: "todays_focus", label: "Today's Focus", defaultColor: "#ffffff" },
+  { id: "daily_habits", label: "Daily Habits", defaultColor: "#ffffff" },
+  { id: "upcoming", label: "Upcoming", defaultColor: "#ffffff" },
+  { id: "mini_calendar", label: "Calendar at a Glance", defaultColor: "#ffffff" },
+  { id: "weekly_progress", label: "Weekly Progress", defaultColor: "#ffffff" },
+  { id: "pomodoro", label: "Pomodoro", defaultColor: "#ffffff" },
+  { id: "your_spaces_planner", label: "Your Spaces — Planner", defaultColor: "#f59a23" },
+  { id: "your_spaces_progress", label: "Your Spaces — Progress", defaultColor: "#dca4eb" },
+  { id: "your_spaces_habits", label: "Your Spaces — Habits", defaultColor: "#268c56" },
+  { id: "your_spaces_focus", label: "Your Spaces — Focus", defaultColor: "#f46a38" },
+];
 
 export function DashboardCustomizationModal({
   isOpen,
@@ -41,10 +64,17 @@ export function DashboardCustomizationModal({
   widgetConfigs,
   onSaveWidgets,
   onRestoreDefaults,
+  dashboardColumns,
+  onDashboardColumnsChange,
+  showYourSpaces = false,
+  onShowYourSpacesChange,
+  dashboardWidgetColors = {},
+  onDashboardWidgetColorsChange,
 }: DashboardCustomizationModalProps) {
   const [activeTab, setActiveTab] = useState<"desktop" | "mobile">("desktop");
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const selectableDashboardColors = getSelectableDashboardColors();
 
   // Close on Escape key and prevent background scroll
   useEffect(() => {
@@ -57,11 +87,14 @@ export function DashboardCustomizationModal({
     }
 
     const originalOverflow = document.body.style.overflow;
+    const trigger = document.activeElement;
+    document.querySelector<HTMLButtonElement>(".dashboard-modal-close-btn")?.focus({ preventScroll: true });
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
       document.body.style.overflow = originalOverflow;
+      if (trigger instanceof HTMLElement) trigger.focus({ preventScroll: true });
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isOpen, onClose]);
@@ -76,6 +109,37 @@ export function DashboardCustomizationModal({
       w.id === id ? { ...w, visible: !w.visible } : w
     );
     onSaveWidgets(next);
+  }
+
+  function updateWidgetColor(id: DashboardColorKey, color: string) {
+    onDashboardWidgetColorsChange?.({ ...dashboardWidgetColors, [id]: color });
+  }
+
+  function resetWidgetColor(id: DashboardColorKey) {
+    const next = { ...dashboardWidgetColors };
+    delete next[id];
+    onDashboardWidgetColorsChange?.(next);
+  }
+
+  function resetAllWidgetColors() {
+    onDashboardWidgetColorsChange?.({});
+  }
+
+  function handleAddPomodoro() {
+    if (currentWidgets.some((widget) => widget.id === "pomodoro")) return;
+    const meta = DASHBOARD_WIDGET_METADATA.pomodoro;
+    onSaveWidgets([
+      ...currentWidgets,
+      {
+        id: "pomodoro",
+        visible: true,
+        colSpan: meta.recommendedCols,
+        width: meta.defaultWidth,
+        height: meta.defaultHeight,
+        mobileVisible: true,
+        mobileHeight: meta.defaultHeight,
+      },
+    ]);
   }
 
   function handleToggleMobileVisibility(id: DashboardWidgetId) {
@@ -210,13 +274,80 @@ export function DashboardCustomizationModal({
               Manage visible widgets and their order. On the dashboard, drag the edges or corner of any widget to resize it directly.
             </p>
 
+            <div className="dashboard-modal-columns-control">
+              <span>Desktop columns</span>
+              <div className="dashboard-column-options" role="group" aria-label="Desktop dashboard columns">
+                {[1, 2, 3, 4].map((columns) => (
+                  <button
+                    key={columns}
+                    type="button"
+                    className={dashboardColumns === columns ? "is-selected" : ""}
+                    onClick={() => onDashboardColumnsChange(columns as 1 | 2 | 3 | 4)}
+                    aria-pressed={dashboardColumns === columns}
+                  >
+                    {columns}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="dashboard-spaces-toggle">
+              <input type="checkbox" checked={showYourSpaces} onChange={(event) => onShowYourSpacesChange?.(event.target.checked)} />
+              <span>Show Your Spaces</span>
+            </label>
+
+            <section className="dashboard-widget-colors" aria-labelledby="dashboard-widget-colors-title">
+              <div className="dashboard-widget-colors-header">
+                <div>
+                  <strong id="dashboard-widget-colors-title">Widget Colors</strong>
+                  <p>Customize each widget surface without changing nested status colors.</p>
+                </div>
+                <button type="button" className="dashboard-color-reset-all" onClick={resetAllWidgetColors} disabled={Object.keys(dashboardWidgetColors).length === 0}>
+                  Reset all
+                </button>
+              </div>
+                <div className="dashboard-color-group-legend" aria-label="Color groups">
+                  {DASHBOARD_COLOR_GROUPS.map((group) => <span key={group.id}>{group.label}</span>)}
+                </div>
+              <div className="dashboard-widget-color-list">
+                {COLOR_TARGETS.map((target) => {
+                  const selected = dashboardWidgetColors[target.id] || target.defaultColor;
+                  return (
+                    <div className="dashboard-widget-color-row" key={target.id}>
+                      <span className="dashboard-widget-color-name">{target.label}</span>
+                      <div className="dashboard-color-swatches" role="radiogroup" aria-label={`${target.label} background color`}>
+                        {DASHBOARD_COLOR_GROUPS.map((group) => (
+                          <span className="dashboard-color-group" key={group.id} role="group" aria-label={group.label}>
+                            {selectableDashboardColors.filter((color) => color.group === group.id).map((color) => (
+                              <button
+                                key={color.value}
+                                type="button"
+                                className={`dashboard-color-swatch${selected === color.value ? " is-selected" : ""}`}
+                                style={{ background: color.value }}
+                                onClick={() => updateWidgetColor(target.id, color.value)}
+                                aria-label={`${target.label}: ${color.name}`}
+                                aria-pressed={selected === color.value}
+                                title={color.name}
+                              />
+                            ))}
+                          </span>
+                        ))}
+                      </div>
+                      <button type="button" className="dashboard-color-reset" onClick={() => resetWidgetColor(target.id)} disabled={!dashboardWidgetColors[target.id]} aria-label={`Reset ${target.label} color`}>
+                        Reset
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
             {/* Visual Mini-Dashboard Preview Bar */}
             <div className="dashboard-visual-preview-box">
               <div className="dashboard-visual-preview-header">
                 <span>Layout Preview (12 Columns)</span>
                 <span>{activeDesktopWidgets.length} Visible Widgets</span>
               </div>
-              <div className="dashboard-visual-preview-grid">
+              <div className={`dashboard-visual-preview-grid dashboard-preview-columns-${dashboardColumns}`}>
                 {activeDesktopWidgets.map((w) => {
                   const meta = DASHBOARD_WIDGET_METADATA[w.id];
                   const colSpan = getWidgetColSpan(w);
@@ -366,6 +497,11 @@ export function DashboardCustomizationModal({
                 );
               })}
             </div>
+            {!currentWidgets.some((widget) => widget.id === "pomodoro") && (
+              <button type="button" className="dashboard-add-pomodoro-btn" onClick={handleAddPomodoro}>
+                🍅 Add Pomodoro Focus Timer
+              </button>
+            )}
           </>
         ) : (
           <>

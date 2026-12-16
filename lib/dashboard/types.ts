@@ -4,7 +4,70 @@ export type DashboardWidgetId =
   | "daily_habits"
   | "upcoming"
   | "mini_calendar"
-  | "weekly_progress";
+  | "weekly_progress"
+  | "pomodoro";
+
+export type DashboardColorKey = DashboardWidgetId
+  | "your_spaces_planner"
+  | "your_spaces_progress"
+  | "your_spaces_habits"
+  | "your_spaces_focus";
+
+export type DashboardColorGroup = "core" | "soft" | "vibrant";
+export type DashboardColorOption = { name: string; value: string; group: DashboardColorGroup; selectable?: boolean };
+
+export const DASHBOARD_COLOR_PALETTE: readonly DashboardColorOption[] = [
+  { name: "White", value: "#ffffff", group: "core" },
+  { name: "Warm Cream", value: "#fffaf0", group: "core" },
+  { name: "Dopamine Yellow", value: "#ffe14d", group: "core" },
+  { name: "Dopamine Pink", value: "#ff3d8b", group: "core" },
+  { name: "Sky", value: "#dff1ff", group: "soft" },
+  { name: "Lavender", value: "#eadcff", group: "soft" },
+  { name: "Soft Pink", value: "#ffe1ed", group: "soft" },
+  { name: "Soft Yellow", value: "#fff3b8", group: "soft" },
+  { name: "Soft Lime", value: "#e6f7be", group: "soft" },
+  { name: "Dopamine Peach", value: "#ffc6a5", group: "vibrant" },
+  { name: "Planner Orange", value: "#f59a23", group: "vibrant" },
+  { name: "Progress Lavender", value: "#dca4eb", group: "vibrant" },
+  { name: "Habits Green", value: "#268c56", group: "vibrant" },
+  { name: "Focus Coral", value: "#f46a38", group: "vibrant" },
+  { name: "Dopamine Electric Blue", value: "#3b5bff", group: "vibrant" },
+  // Documented brand colors kept out of widget backgrounds until foreground
+  // contrast can be handled per widget without recoloring nested controls.
+  { name: "Dopamine Charcoal", value: "#2b2730", group: "vibrant", selectable: false },
+] as const;
+
+export const DASHBOARD_COLOR_KEYS: DashboardColorKey[] = [
+  "daily_overview", "todays_focus", "daily_habits", "upcoming", "mini_calendar", "weekly_progress", "pomodoro",
+  "your_spaces_planner", "your_spaces_progress", "your_spaces_habits", "your_spaces_focus",
+];
+
+export const DASHBOARD_COLOR_GROUPS: Array<{ id: DashboardColorGroup; label: string }> = [
+  { id: "core", label: "Core" },
+  { id: "soft", label: "Soft" },
+  { id: "vibrant", label: "Vibrant" },
+];
+
+export function getSelectableDashboardColors(): DashboardColorOption[] {
+  const seen = new Set<string>();
+  return DASHBOARD_COLOR_PALETTE.filter((color) => {
+    if (color.selectable === false || seen.has(color.value)) return false;
+    seen.add(color.value);
+    return true;
+  });
+}
+
+const DASHBOARD_COLOR_VALUES = new Set<string>(getSelectableDashboardColors().map((color) => color.value));
+
+export function resolveDashboardWidgetColors(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object") return {};
+  const result: Record<string, string> = {};
+  for (const key of DASHBOARD_COLOR_KEYS) {
+    const color = (value as Record<string, unknown>)[key];
+    if (typeof color === "string" && DASHBOARD_COLOR_VALUES.has(color)) result[key] = color;
+  }
+  return result;
+}
 
 export type DashboardWidgetWidth = "small" | "medium" | "large" | "full";
 export type DashboardWidgetHeight = "compact" | "standard" | "tall";
@@ -141,6 +204,21 @@ export const DASHBOARD_WIDGET_METADATA: Record<DashboardWidgetId, DashboardWidge
     allowedHeights: ["compact", "standard", "tall"],
     minWidth: "medium",
   },
+  pomodoro: {
+    name: "Pomodoro Focus",
+    description: "Focus sessions with a persistent timer and daily progress.",
+    icon: "🍅",
+    badge: "Focus",
+    minCols: 4,
+    recommendedCols: 6,
+    maxCols: 12,
+    allowedCols: [4, 5, 6, 7, 8, 9, 10, 11, 12],
+    defaultWidth: "medium",
+    defaultHeight: "standard",
+    allowedWidths: ["small", "medium", "large", "full"],
+    allowedHeights: ["compact", "standard", "tall"],
+    minWidth: "small",
+  },
 };
 
 export const DEFAULT_DASHBOARD_WIDGETS: DashboardWidgetConfig[] = [
@@ -207,6 +285,7 @@ const VALID_WIDGET_IDS = new Set<DashboardWidgetId>([
   "upcoming",
   "mini_calendar",
   "weekly_progress",
+  "pomodoro",
 ]);
 
 const VALID_WIDTHS = new Set<DashboardWidgetWidth>(["small", "medium", "large", "full"]);

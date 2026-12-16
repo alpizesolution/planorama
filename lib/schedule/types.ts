@@ -94,10 +94,14 @@ export type PlannerPreferences = {
   itemColors?: import("../calendar/item-color").ItemColorPreferences;
   itemStyles?: import("../calendar/item-color").ItemStylesPreferences;
   dashboardWidgets?: DashboardWidgetConfig[];
+  dashboardWidgetColors?: Record<string, string>;
   googleCalendarSync?: import("../google-calendar/types").GoogleCalendarSyncSettings;
   /** Built-in Local Holidays calendar (independent of Google Calendar). */
   localHolidays?: import("../holidays/types").LocalHolidayPreferences;
   sidebarCollapsed?: boolean;
+  showYourSpaces?: boolean;
+  calendarSidebarPosition?: "left" | "right";
+  lifeSpacesCollapsed?: boolean;
 };
 
 export const DEFAULT_PREFERENCES: PlannerPreferences = {
@@ -137,5 +141,9 @@ export const DEFAULT_PREFERENCES: PlannerPreferences = {
     },
   },
   dashboardWidgets: DEFAULT_DASHBOARD_WIDGETS,
+  dashboardWidgetColors: {},
   sidebarCollapsed: false,
+  showYourSpaces: true,
+  calendarSidebarPosition: "left",
+  lifeSpacesCollapsed: true,
 };
