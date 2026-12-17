@@ -23,6 +23,8 @@ export interface PomodoroSession {
   remainingSeconds: number;
   taskId?: string;
   revision: number;
+  /** Completed focus sessions in the current long-break cycle. Missing in data saved before this field existed; read as 0. */
+  cycleFocusCount?: number;
 }
 
 export interface PomodoroHistoryEntry {

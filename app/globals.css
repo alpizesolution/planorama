@@ -3493,8 +3493,11 @@ button.nav-item{background:transparent;cursor:pointer}
 .pomodoro-floating strong { font-family:var(--font-display); font-size:16px; }
 .pomodoro-floating button { padding:5px 8px; border:1.5px solid var(--ink); border-radius:6px; background:var(--yellow); font-size:10px; font-weight:800; cursor:pointer; }
 .pomodoro-floating.is-expanded { padding:12px; }
+.pomodoro-save-warning { position:fixed; left:50%; bottom:24px; z-index:111; display:flex; align-items:center; gap:10px; max-width:min(520px, calc(100vw - 32px)); padding:9px 12px; transform:translateX(-50%); border:2px solid var(--ink); border-radius:12px; background:var(--yellow); box-shadow:3px 3px 0 var(--shadow); font-size:12px; font-weight:700; line-height:1.35; }
+.pomodoro-save-warning button { flex:none; padding:5px 8px; border:1.5px solid var(--ink); border-radius:6px; background:#fff; font-size:10px; font-weight:800; cursor:pointer; }
 @media (max-width:600px) {
   .pomodoro-floating { right:16px; bottom:calc(84px + var(--safe-bottom)); }
+  .pomodoro-save-warning { bottom:calc(144px + var(--safe-bottom)); }
 }
 
 .dashboard-customize-btn:hover {

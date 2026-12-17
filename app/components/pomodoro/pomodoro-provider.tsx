@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   DEFAULT_POMODORO_SETTINGS,
   type PomodoroHistoryEntry,
@@ -8,12 +8,20 @@ import {
   type PomodoroSession,
   type PomodoroSettings,
 } from "@/lib/pomodoro/types";
-import { parseStoredJson, withPomodoroCoordination } from "@/lib/pomodoro/coordination";
-import { nextPomodoroMode } from "@/lib/pomodoro/logic";
-
-const STATE_KEY = "planorama.pomodoro.state";
-const HISTORY_KEY = "planorama.pomodoro.history";
-const SETTINGS_KEY = "planorama.pomodoro.settings";
+import { withPomodoroCoordination } from "@/lib/pomodoro/coordination";
+import { pomodoroDurationSeconds } from "@/lib/pomodoro/logic";
+import { createCompletionSound, notifyCompletion } from "@/lib/pomodoro/alerts";
+import { flushUnsavedHistory, isCompletionDue, persistSessionDetailed, runCompletion } from "@/lib/pomodoro/completion";
+import {
+  POMODORO_HISTORY_KEY,
+  POMODORO_SETTINGS_KEY,
+  POMODORO_STATE_KEY,
+  getBrowserStorage,
+  notificationKey,
+  pruneNotificationKeys,
+  writeStoredJson,
+} from "@/lib/pomodoro/storage";
+import { loadPomodoroState, sanitizeHistory, sanitizeSession, sanitizeSettings } from "@/lib/pomodoro/validation";
 
 interface PomodoroContextValue {
   session: PomodoroSession;
@@ -34,128 +42,159 @@ interface PomodoroContextValue {
 
 const PomodoroContext = createContext<PomodoroContextValue | null>(null);
 
-function durationFor(mode: PomodoroMode, settings: PomodoroSettings) {
-  return (mode === "focus" ? settings.focusMinutes : mode === "shortBreak" ? settings.shortBreakMinutes : settings.longBreakMinutes) * 60;
-}
+const INITIAL_SESSION: PomodoroSession = {
+  id: "",
+  mode: "focus",
+  status: "idle",
+  durationSeconds: 1500,
+  startedAt: null,
+  endAt: null,
+  pausedAt: null,
+  remainingSeconds: 1500,
+  revision: 0,
+};
 
 export function PomodoroProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState(DEFAULT_POMODORO_SETTINGS);
   const [history, setHistory] = useState<PomodoroHistoryEntry[]>([]);
-  const [session, setSession] = useState<PomodoroSession>({
-    id: "",
-    mode: "focus",
-    status: "idle",
-    durationSeconds: 1500,
-    startedAt: null,
-    endAt: null,
-    pausedAt: null,
-    remainingSeconds: 1500,
-    revision: 0,
-  });
+  const [session, setSession] = useState<PomodoroSession>(INITIAL_SESSION);
   const [now, setNow] = useState(Date.now());
+  const settingsRef = useRef(settings);
+  const completingRef = useRef<string | null>(null);
+  const historyRef = useRef(history);
+  // True while this tab holds progress that storage rejected. Kept apart from the visible warning so dismissing it does not stop recovery.
+  const unsavedRef = useRef(false);
+  const [saveWarning, setSaveWarning] = useState(false);
+  const soundRef = useRef(createCompletionSound());
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STATE_KEY);
-      const savedSettings = localStorage.getItem(SETTINGS_KEY);
-      const savedHistory = localStorage.getItem(HISTORY_KEY);
-      if (saved) setSession({ ...session, ...parseStoredJson(saved, session) });
-      if (savedSettings) setSettings({ ...DEFAULT_POMODORO_SETTINGS, ...parseStoredJson(savedSettings, {}) });
-      if (savedHistory) setHistory(parseStoredJson(savedHistory, []));
-    } catch { /* recover with defaults */ }
+    settingsRef.current = settings;
+  }, [settings]);
+
+  useEffect(() => {
+    historyRef.current = history;
+  }, [history]);
+
+  useEffect(() => {
+    const storage = getBrowserStorage();
+    const loaded = loadPomodoroState(storage, INITIAL_SESSION);
+    settingsRef.current = loaded.settings;
+    setSettings(loaded.settings);
+    setHistory(loaded.history);
+    setSession(loaded.session);
+    pruneNotificationKeys(storage, loaded.session.id ? notificationKey(loaded.session.id, loaded.session.revision) : null);
+    const sound = soundRef.current;
+    return () => sound.dispose();
   }, []);
 
   const remainingSeconds = session.status === "running" && session.endAt
     ? Math.max(0, Math.ceil((session.endAt - now) / 1000))
     : session.remainingSeconds;
 
-  const persist = useCallback((next: PomodoroSession) => {
-    void withPomodoroCoordination(async () => {
-      const current = parseStoredJson<PomodoroSession | null>(localStorage.getItem(STATE_KEY), null);
-      const revision = Math.max(current?.revision ?? 0, next.revision ?? 0) + 1;
-      const committed = { ...next, revision };
-      setSession(committed);
-      localStorage.setItem(STATE_KEY, JSON.stringify(committed));
-    }).catch(() => undefined);
+  const markUnsaved = useCallback(() => {
+    unsavedRef.current = true;
+    setSaveWarning(true);
   }, []);
 
-  const completeIfNeeded = useCallback((next: PomodoroSession) => {
-    if (next.status !== "running" || !next.endAt || next.endAt > Date.now()) return next;
-    const completed: PomodoroSession = { ...next, status: "idle", remainingSeconds: 0, endAt: null, revision: next.revision + 1 };
-    let completedFocusCount = history.length;
-    if (next.mode === "focus" && next.id) {
-      const entry: PomodoroHistoryEntry = { id: next.id, mode: "focus", completedAt: Date.now(), durationMinutes: Math.round(next.durationSeconds / 60), taskId: next.taskId };
-      setHistory((current) => {
-        if (current.some((item) => item.id === entry.id)) return current;
-        const updated = [...current, entry];
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
-        completedFocusCount = updated.length;
-        return updated;
-      });
-    }
-    const notificationKey = "planorama.pomodoro.notified." + next.id;
-    const alreadyNotified = localStorage.getItem(notificationKey) === "1";
-    if (!alreadyNotified && settings.notificationsEnabled && typeof Notification !== "undefined" && Notification.permission === "granted") {
-      new Notification("Pomodoro session complete", { body: next.mode === "focus" ? "Focus session complete." : "Break complete." });
-      localStorage.setItem(notificationKey, "1");
-    }
-    if (settings.soundEnabled) {
-      try {
-        const context = new AudioContext();
-        const oscillator = context.createOscillator();
-        oscillator.connect(context.destination);
-        oscillator.frequency.value = 660;
-        oscillator.start();
-        oscillator.stop(context.currentTime + 0.12);
-      } catch { /* sound is optional */ }
-    }
-    const nextMode: PomodoroMode = nextPomodoroMode(completedFocusCount, settings.sessionsBeforeLongBreak, next.mode);
-    const nextDuration = durationFor(nextMode, settings);
-    const transition: PomodoroSession = {
-      id: crypto.randomUUID(),
-      mode: nextMode,
-      status: settings.autoStartBreaks ? "running" : "idle",
-      durationSeconds: nextDuration,
-      startedAt: settings.autoStartBreaks ? Date.now() : null,
-      endAt: settings.autoStartBreaks ? Date.now() + nextDuration * 1000 : null,
-      pausedAt: null,
-      remainingSeconds: nextDuration,
-      taskId: next.taskId,
-      revision: next.revision + 1,
-    };
-    void withPomodoroCoordination(async () => {
-      const existing = parseStoredJson<PomodoroSession | null>(localStorage.getItem(STATE_KEY), null);
-      if (!existing || existing.id !== next.id || existing.revision !== next.revision) return;
-      localStorage.setItem(STATE_KEY, JSON.stringify(settings.autoStartBreaks ? transition : { ...completed, mode: nextMode, durationSeconds: nextDuration, remainingSeconds: nextDuration }));
-      setSession(settings.autoStartBreaks ? transition : { ...completed, mode: nextMode, durationSeconds: nextDuration, remainingSeconds: nextDuration });
+  const markSaved = useCallback(() => {
+    unsavedRef.current = false;
+    setSaveWarning(false);
+  }, []);
+
+  const persist = useCallback((next: PomodoroSession) => {
+    const storage = getBrowserStorage();
+    void persistSessionDetailed({ next, storage, coordinate: withPomodoroCoordination }).then(({ session: saved, persisted }) => {
+      setSession(saved);
+      if (!persisted) {
+        markUnsaved();
+        return;
+      }
+      if (unsavedRef.current) {
+        // Storage works again: save completed sessions this tab was still holding.
+        const flushed = flushUnsavedHistory(storage, historyRef.current);
+        if (flushed.saved) {
+          setHistory(flushed.history);
+          markSaved();
+        } else {
+          markUnsaved();
+        }
+      }
     });
-    return settings.autoStartBreaks ? transition : { ...completed, mode: nextMode, durationSeconds: nextDuration, remainingSeconds: nextDuration };
-  }, [history, settings]);
+  }, [markSaved, markUnsaved]);
+
+  const completeSession = useCallback(async (observed: PomodoroSession) => {
+    const key = `${observed.id}:${observed.revision}`;
+    if (completingRef.current === key) return;
+    completingRef.current = key;
+    const result = await runCompletion({
+      observed,
+      settings,
+      memoryHistory: history,
+      now: Date.now(),
+      storage: getBrowserStorage(),
+      coordinate: withPomodoroCoordination,
+      alerts: {
+        notify: (mode) => notifyCompletion(mode),
+        playSound: () => soundRef.current.play(),
+      },
+    });
+    setHistory(result.history);
+    setSession(result.session);
+    if (!result.persisted) markUnsaved();
+    else if (result.won && unsavedRef.current) markSaved();
+  }, [history, settings, markSaved, markUnsaved]);
 
   useEffect(() => {
     if (session.status !== "running") return;
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-      const completed = completeIfNeeded(session);
-      if (completed.id !== session.id || completed.status !== session.status) setSession(completed);
-    }, 500);
+    const tick = () => {
+      const current = Date.now();
+      setNow(current);
+      if (isCompletionDue(session, current)) void completeSession(session);
+    };
+    const timer = window.setInterval(tick, 500);
     return () => window.clearInterval(timer);
-  }, [session, completeIfNeeded]);
+  }, [session, completeSession]);
 
   useEffect(() => {
     const sync = (event: StorageEvent) => {
-      if (event.key === STATE_KEY && event.newValue) setSession(JSON.parse(event.newValue));
-      if (event.key === HISTORY_KEY && event.newValue) setHistory(JSON.parse(event.newValue));
+      try {
+        if (event.key === POMODORO_STATE_KEY && event.newValue) {
+          const next = sanitizeSession(JSON.parse(event.newValue), null, settingsRef.current);
+          if (next) setSession(next);
+        }
+        if (event.key === POMODORO_HISTORY_KEY && event.newValue) {
+          setHistory(sanitizeHistory(JSON.parse(event.newValue)));
+        }
+      } catch (error) {
+        console.warn("Planorama Pomodoro: ignored an unreadable update from another tab.", error);
+      }
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
 
+  const primeSound = useCallback(() => {
+    if (settingsRef.current.soundEnabled) soundRef.current.prime();
+  }, []);
+
   const start = useCallback((mode: PomodoroMode = "focus") => {
-    const durationSeconds = durationFor(mode, settings);
+    primeSound();
+    const durationSeconds = pomodoroDurationSeconds(mode, settings);
     const startedAt = Date.now();
-    persist({ id: crypto.randomUUID(), mode, status: "running", durationSeconds, startedAt, endAt: startedAt + durationSeconds * 1000, pausedAt: null, remainingSeconds: durationSeconds, revision: 0 });
-  }, [persist, settings]);
+    persist({
+      id: crypto.randomUUID(),
+      mode,
+      status: "running",
+      durationSeconds,
+      startedAt,
+      endAt: startedAt + durationSeconds * 1000,
+      pausedAt: null,
+      remainingSeconds: durationSeconds,
+      ...(session.taskId ? { taskId: session.taskId } : {}),
+      cycleFocusCount: session.cycleFocusCount ?? 0,
+      revision: session.revision,
+    });
+  }, [persist, primeSound, session, settings]);
 
   const pause = useCallback(() => {
     if (session.status !== "running") return;
@@ -164,35 +203,49 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
 
   const resume = useCallback(() => {
     if (session.status !== "paused") return;
+    primeSound();
     persist({ ...session, status: "running", pausedAt: null, endAt: Date.now() + remainingSeconds * 1000, startedAt: session.startedAt || Date.now() });
-  }, [persist, session, remainingSeconds]);
+  }, [persist, primeSound, session, remainingSeconds]);
 
   const reset = useCallback(() => persist({ ...session, status: "idle", endAt: null, pausedAt: null, remainingSeconds: session.durationSeconds }), [persist, session]);
   const skip = useCallback(() => persist({ ...session, status: "idle", endAt: null, pausedAt: null, remainingSeconds: session.durationSeconds }), [persist, session]);
   const setTask = useCallback((taskId?: string) => persist({ ...session, taskId }), [persist, session]);
   const updateSettings = useCallback((next: Partial<PomodoroSettings>) => {
-    setSettings((current) => {
-      const updated = { ...current, ...next };
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(updated));
-      return updated;
-    });
+    const updated = sanitizeSettings({ ...settingsRef.current, ...next });
+    settingsRef.current = updated;
+    setSettings(updated);
+    if (next.soundEnabled === true) soundRef.current.prime();
+    if (!writeStoredJson(getBrowserStorage(), POMODORO_SETTINGS_KEY, updated)) {
+      console.warn("Planorama Pomodoro: settings could not be saved; they are kept in this tab.");
+    }
   }, []);
 
   const setMode = useCallback((mode: PomodoroMode) => {
     if (session.status !== "idle") return;
-    const durationSeconds = durationFor(mode, settings);
+    const durationSeconds = pomodoroDurationSeconds(mode, settings);
     persist({ ...session, mode, durationSeconds, remainingSeconds: durationSeconds, revision: session.revision });
   }, [persist, session, settings]);
 
   const requestNotifications = useCallback(async () => {
     if (typeof Notification === "undefined") return false;
-    const permission = await Notification.requestPermission();
-    if (permission !== "granted") updateSettings({ notificationsEnabled: false });
-    return permission === "granted";
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") updateSettings({ notificationsEnabled: false });
+      return permission === "granted";
+    } catch (error) {
+      console.warn("Planorama Pomodoro: notification permission request failed.", error);
+      return false;
+    }
   }, [updateSettings]);
 
   const value = useMemo(() => ({ session, settings, history, remainingSeconds, selectedTaskId: session.taskId, start, pause, resume, reset, skip, setTask, updateSettings, setMode, requestNotifications }), [session, settings, history, remainingSeconds, start, pause, resume, reset, skip, setTask, updateSettings, setMode, requestNotifications]);
-  return <PomodoroContext.Provider value={value}>{children}</PomodoroContext.Provider>;
+  return <PomodoroContext.Provider value={value}>
+    {children}
+    {saveWarning && <div className="pomodoro-save-warning" role="status" aria-live="polite">
+      <span>Pomodoro progress couldn&apos;t be saved. Completed sessions stay in this tab but may be lost if you refresh or close it.</span>
+      <button type="button" onClick={() => setSaveWarning(false)}>Dismiss</button>
+    </div>}
+  </PomodoroContext.Provider>;
 }
 
 export function usePomodoro() {
