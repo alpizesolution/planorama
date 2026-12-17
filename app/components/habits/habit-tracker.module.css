@@ -2,8 +2,9 @@
 
 /* ===== Page shell =====
    Compact header, one summary strip, then the workspace: the full-month
-   matrix (primary) beside a small water-glass card. Every block keeps its
-   natural height so a short habit list never leaves a blank matrix area. */
+   matrix (primary) beside a small water-glass card. On desktop the page
+   fills the viewport below the app header and the habit rows share the
+   spare height, so a short habit list never leaves a blank area. */
 .page {
   --matrix-name-col: 150px;
   --matrix-cell-min: 26px;
@@ -272,13 +273,16 @@
 }
 
 .waterTitle {
+  display: -webkit-box;
   max-width: 100%;
   overflow: hidden;
   font-size: 12px;
   font-weight: 800;
+  line-height: 1.25;
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .waterSelect {
@@ -304,18 +308,18 @@
        app/globals.css .main-panel), so cap the page at the viewport height
        below the app header. The page only reaches this cap when there are
        enough habits; then the matrix scrolls internally instead of the page. */
-    --matrix-name-col: clamp(118px, 10vw, 180px);
+    --matrix-name-col: clamp(176px, 13vw, 240px);
     --matrix-cell-min: 18px;
-    max-height: calc(100dvh - var(--app-header-height, 68px) - 40px);
+    height: calc(100dvh - var(--app-header-height, 68px) - 40px);
     min-height: 0;
     overflow: hidden;
     padding-bottom: 6px;
   }
 
   .workspace {
-    flex: 0 1 auto;
+    flex: 1 1 0;
     min-height: 0;
-    grid-template-columns: minmax(0, 1fr) 168px;
+    grid-template-columns: minmax(0, 1fr) 184px;
     grid-template-rows: minmax(0, 1fr);
   }
 
@@ -1107,10 +1111,14 @@
 }
 
 .matrixHabitName {
+  display: -webkit-box;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .matrixDayCell {
