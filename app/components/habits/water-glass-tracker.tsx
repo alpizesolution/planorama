@@ -33,7 +33,7 @@ export function WaterGlassTracker({
   progress: number;
   goal: number;
   onChange: (next: number) => void;
-  size?: "sm" | "lg";
+  size?: "sm" | "md" | "lg";
   disabled?: boolean;
 }) {
   const clipId = `water-glass-clip-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -142,9 +142,21 @@ export function WaterGlassTracker({
         <span className={styles.count}>
           {clampedProgress}/{clampedGoal}
         </span>
+        {size !== "sm" && (
+          <button
+            type="button"
+            className={styles.decBtn}
+            onClick={increment}
+            disabled={disabled || isComplete}
+            aria-label={`Add one to ${habit.name}`}
+            title="Add one"
+          >
+            +
+          </button>
+        )}
       </div>
 
-      {isComplete && size === "lg" && (
+      {isComplete && size !== "sm" && (
         <span className={styles.celebrate} role="status">
           🎉 Goal reached!
         </span>

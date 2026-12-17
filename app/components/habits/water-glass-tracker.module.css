@@ -54,6 +54,38 @@
   overflow: visible;
 }
 
+/* Compact Habit Tracker card size: the glass stays roughly 100–140px tall. */
+.wrap[data-size="md"] {
+  flex-direction: column;
+  gap: 6px;
+}
+
+[data-size="md"] .glassSvg {
+  width: 66px;
+  height: 114px;
+}
+
+[data-size="md"] .controls {
+  justify-content: center;
+}
+
+[data-size="md"] .decBtn {
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
+}
+
+[data-size="md"] .count {
+  min-width: 38px;
+  font-size: 14px;
+  text-align: center;
+}
+
+[data-size="md"] .celebrate {
+  padding: 2px 8px;
+  font-size: 10.5px;
+}
+
 [data-size="lg"] .glassSvg {
   width: 96px;
   height: 166px;

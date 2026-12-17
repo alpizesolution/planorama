@@ -1,85 +1,88 @@
 /* Habit Tracker dedicated page — reuses global tokens (--bg, --pink, --yellow, --ink, --line, --shadow, Dopamine accents) */
 
+/* ===== Page shell =====
+   Compact header, one summary strip, then the workspace: the full-month
+   matrix (primary) beside a small water-glass card. Every block keeps its
+   natural height so a short habit list never leaves a blank matrix area. */
 .page {
+  --matrix-name-col: 150px;
+  --matrix-cell-min: 26px;
+  --matrix-stat-col: 44px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
   flex: 1;
-  padding: 2px 2px 24px;
+  padding: 2px 2px 16px;
 }
 
 .header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 16px;
   flex: 0 0 auto;
 }
 
-/* ===== Desktop one-screen layout =====
-   Above 1100px the whole tracker fits the viewport below the header with no
-   page-level scrolling: the stats strip is a thin top row, and the matrix +
-   "aside" (charts/streaks/management) share the remaining height as two
-   columns, each scrolling internally if their content overflows. Below
-   1100px this collapses back to normal stacked flow that scrolls with the
-   page (tablet/mobile). */
-@media (min-width: 1100px) {
-  .page {
-    /* .main-panel contributes 16px top + 24px bottom padding outside this box
-       (see app/globals.css .main-panel) — subtract those too so the page's
-       bottom edge lands exactly at the viewport bottom instead of overflowing it. */
-    height: calc(100dvh - var(--app-header-height, 68px) - 40px);
-    min-height: 0;
-    overflow: hidden;
-    padding-bottom: 2px;
-  }
+.headerTitle :global(.section-kicker) {
+  margin-bottom: 2px;
+}
 
-  .mainGrid {
-    display: grid;
-    flex: 1 1 auto;
-    min-height: 0;
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas:
-      "stats stats"
-      "matrix aside";
-    gap: 8px 10px;
-  }
+.headerTitle h1 {
+  margin: 0;
+  font-size: clamp(26px, 2.2vw, 32px);
+  letter-spacing: -1.2px;
+}
 
-  .overviewGrid {
-    grid-area: stats;
-  }
+.monthNav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px;
+  border: var(--border);
+  border-radius: 11px;
+  background: var(--surface);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
 
-  .matrixPanel {
-    grid-area: matrix;
-    min-height: 0;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
+.monthNav strong {
+  min-width: 128px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
 
-  .asideStack {
-    grid-area: aside;
-    min-height: 0;
-    min-width: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    overscroll-behavior: contain;
-    padding-right: 2px;
-    /* Without this, Chromium can size the grid's "aside" track (and so the
-       whole page) off this panel's unclamped content height instead of its
-       clamped/scrollable box, reintroducing page-level scroll even though
-       the panel itself renders correctly clipped. */
-    contain: layout;
-  }
+.monthNav :global(.icon-button) {
+  width: 30px;
+  height: 30px;
+}
 
-  .matrixPanel .matrixScroll {
-    overscroll-behavior: contain;
-    contain: layout;
-  }
+.monthNav .prefToggleBtn {
+  box-shadow: none;
+  padding: 5px 9px;
+}
+
+.prefToggleBtn.gearBtn {
+  width: 36px;
+  height: 36px;
+  justify-content: center;
+  padding: 0;
+}
+
+.prefToggleBtn.active,
+.gearBtn.active {
+  background: var(--yellow);
+}
+
+.prefToggleBtn:focus-visible,
+.menuItem:focus-visible,
+.matrixHabitBtn:focus-visible,
+.waterSelect:focus-visible {
+  outline: 2.5px solid var(--blue);
+  outline-offset: 2px;
 }
 
 .customizeAnchor {
@@ -88,24 +91,282 @@
 
 .customizePanel {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   right: 0;
   z-index: 40;
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  width: max-content;
-  max-width: min(420px, 80vw);
-  padding: 10px;
+  flex-direction: column;
+  gap: 4px;
+  width: 230px;
+  padding: 6px;
   border: var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
   box-shadow: 4px 4px 0 var(--shadow);
 }
 
-.headerTitle h1 {
-  margin: 2px 0 0;
+.menuItem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
 }
+
+.menuItem span {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.menuItem:hover {
+  border-color: var(--ink);
+  background: var(--surface-2);
+}
+
+.manageModal {
+  width: min(680px, 100%);
+  max-height: min(80dvh, 720px);
+  overflow-y: auto;
+}
+
+/* ===== Summary strip ===== */
+
+.summaryStrip {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) repeat(3, minmax(0, 1fr));
+  flex: 0 0 auto;
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--shadow);
+  overflow: hidden;
+}
+
+.summaryItem {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 9px 16px;
+  border-left: 2px solid var(--ink);
+}
+
+.summaryItem:first-child {
+  border-left: 0;
+}
+
+.summaryMain {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  background: var(--yellow);
+}
+
+.summaryMainBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.summaryValue {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.6px;
+  white-space: nowrap;
+}
+
+.summaryValue small {
+  margin-left: 1px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.summaryMain .summaryValue {
+  font-size: 30px;
+}
+
+.summaryLabel {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.summaryMain .summaryLabel {
+  color: var(--ink);
+}
+
+.summaryTrack {
+  height: 9px;
+  overflow: hidden;
+  border: 1.5px solid var(--ink);
+  border-radius: 99px;
+  background: var(--surface);
+}
+
+.summaryTrack span {
+  display: block;
+  height: 100%;
+  background: var(--pink);
+  transition: width .25s ease;
+}
+
+/* ===== Workspace: matrix + water ===== */
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.matrixPanel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  scroll-margin-top: 80px;
+}
+
+.waterCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 10px 12px;
+  border: var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 4px 4px 0 var(--shadow);
+}
+
+.waterHead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.waterTitle {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.waterSelect {
+  max-width: 100%;
+  padding: 3px 6px;
+  border: 1.5px solid var(--ink);
+  border-radius: 7px;
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.waterMeta {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (min-width: 1100px) {
+  .page {
+    /* .main-panel adds 16px top + 24px bottom padding outside this box (see
+       app/globals.css .main-panel), so cap the page at the viewport height
+       below the app header. The page only reaches this cap when there are
+       enough habits; then the matrix scrolls internally instead of the page. */
+    --matrix-name-col: clamp(118px, 10vw, 180px);
+    --matrix-cell-min: 18px;
+    max-height: calc(100dvh - var(--app-header-height, 68px) - 40px);
+    min-height: 0;
+    overflow: hidden;
+    padding-bottom: 6px;
+  }
+
+  .workspace {
+    flex: 0 1 auto;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) 168px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .workspace[data-has-water="false"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1099px) {
+  .waterCard {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px 16px;
+    padding: 10px 14px;
+  }
+
+  .waterHead {
+    width: auto;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 760px) {
+  .page {
+    --matrix-name-col: 112px;
+    --matrix-stat-col: 40px;
+  }
+
+  .summaryStrip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .summaryMain {
+    grid-column: 1 / -1;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .summaryItem:nth-child(2) {
+    border-left: 0;
+  }
+
+  .summaryItem {
+    padding: 8px 10px;
+  }
+
+  .summaryValue {
+    font-size: 20px;
+  }
+}
+
 
 .tabBar {
   display: flex;
@@ -154,6 +415,7 @@
 
 .headerActions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -241,40 +503,6 @@
 
 .habitCard.completed {
   background: #f3fff0;
-}
-
-@media (min-width: 1100px) {
-  .asideStack .habitGrid {
-    gap: 5px;
-  }
-  .asideStack .habitCard {
-    padding: 6px 8px;
-    gap: 6px;
-  }
-  .asideStack .habitCardIcon {
-    width: 26px;
-    height: 26px;
-    font-size: 14px;
-  }
-  .asideStack .habitCardName {
-    font-size: 11.5px;
-  }
-  .asideStack .habitCardMeta {
-    font-size: 10px;
-  }
-  .asideStack .checkBtn {
-    width: 28px;
-    height: 28px;
-  }
-  .asideStack .filterRow {
-    gap: 5px;
-  }
-  .asideStack .searchInput,
-  .asideStack .categoryChip,
-  .asideStack .prefToggleBtn {
-    font-size: 10.5px;
-    padding: 5px 8px;
-  }
 }
 
 .habitCardIcon {
@@ -718,90 +946,67 @@
 /* ===== Monthly Matrix ===== */
 
 .matrixWrap {
-  padding: 14px;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px 12px;
   border: var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: 4px 4px 0 var(--shadow);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.matrixToolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
 }
 
 .matrixScroll {
-  overflow-x: auto;
-  padding-bottom: 4px;
-}
-
-@media (min-width: 1100px) {
-  .matrixPanel h3 {
-    margin: 0 0 6px;
-    font-size: 13px;
-    flex: 0 0 auto;
-  }
-  .matrixPanel .matrixWrap {
-    flex: 1 1 auto;
-    min-height: 0;
-    padding: 10px;
-    gap: 6px;
-  }
-  .matrixPanel .matrixScroll {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-  }
-  .matrixPanel .matrixLegend {
-    flex: 0 0 auto;
-    font-size: 9.5px;
-    gap: 6px;
-  }
-  .matrixHeaderCell,
-  .matrixCornerCell,
-  .matrixHeaderTotalCell {
-    position: sticky;
-    top: 0;
-    z-index: 4;
-    background: var(--surface);
-  }
-  .matrixCornerCell {
-    z-index: 5;
-  }
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .matrixGrid {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
-  width: max-content;
-  min-width: 100%;
+  width: 100%;
+  min-width: calc(var(--matrix-name-col) + var(--matrix-days, 31) * var(--matrix-cell-min) + 2 * var(--matrix-stat-col));
 }
 
 .matrixRowLine {
   display: grid;
 }
 
-.matrixCornerCell {
+/* Habit rows share any spare height (e.g. when the water card beside the
+   matrix is taller), so the card never shows an empty band below the rows. */
+.matrixRowLine + .matrixRowLine {
+  flex: 1 0 auto;
+}
+
+.matrixCornerCell,
+.matrixHeaderCell,
+.matrixHeaderTotalCell {
   position: sticky;
-  left: 0;
-  z-index: 3;
+  top: 0;
+  z-index: 2;
   background: var(--surface);
   border-bottom: 2px solid var(--ink);
-  border-right: 2px solid var(--ink);
+}
+
+.matrixCornerCell {
+  left: 0;
+  z-index: 4;
   display: flex;
   align-items: flex-end;
-  padding: 4px 8px 6px;
+  padding: 4px 8px 5px;
+  border-right: 2px solid var(--ink);
   font-size: 10px;
   font-weight: 800;
-  color: var(--muted);
+  letter-spacing: .4px;
   text-transform: uppercase;
-  letter-spacing: .3px;
+  color: var(--muted);
 }
 
 .matrixHeaderCell {
@@ -809,115 +1014,165 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  padding: 3px 0;
   font-size: 9.5px;
   font-weight: 800;
-  padding: 3px 1px;
-  border-bottom: 2px solid var(--ink);
-  color: var(--muted);
   line-height: 1.2;
+  color: var(--muted);
+}
+
+.matrixHeaderCell span:last-child {
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.matrixHeaderCell[data-week-parity="1"] {
+  background: color-mix(in srgb, var(--surface-2) 70%, #fff);
 }
 
 .matrixHeaderCell[data-today="true"] {
-  color: var(--pink);
-  background: color-mix(in srgb, var(--pink) 14%, transparent);
+  background: var(--pink);
+  color: #fff;
+  border-radius: 6px 6px 0 0;
+}
+
+.matrixHeaderCell[data-today="true"] span:last-child {
+  color: #fff;
 }
 
 .matrixHeaderTotalCell {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 4px 4px 6px;
-  font-size: 9.5px;
+  padding: 4px 2px 5px;
+  font-size: 11px;
   font-weight: 800;
   color: var(--muted);
-  border-bottom: 2px solid var(--ink);
+}
+
+.matrixStatFirst {
   border-left: 2px solid var(--ink);
-  background: var(--surface);
 }
 
 .matrixHabitCell {
   position: sticky;
   left: 0;
   z-index: 1;
-  background: var(--surface);
-  border-right: 2px solid var(--ink);
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  font-size: 11.5px;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  padding: 0 6px;
+  border-right: 2px solid var(--ink);
   border-bottom: 1px solid var(--hairline, #e8dfd1);
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.matrixHabitBtn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.matrixHabitBtn:hover {
+  background: var(--surface-2);
+}
+
+.matrixHabitBtn:hover .matrixHabitName {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .matrixHabitIcon {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
   flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  background: var(--surface-2);
   font-size: 12px;
-  border-radius: 6px;
-  border: 1.5px solid var(--ink);
 }
 
 .matrixHabitName {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .matrixDayCell {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-bottom: 1px solid var(--hairline, #e8dfd1);
-  border-right: 1px solid #f2ede3;
-  cursor: pointer;
-  background: #fff;
+  min-width: 0;
+  min-height: 40px;
   padding: 0;
-  min-height: 28px;
+  border: 0;
+  border-right: 1px solid #f2ede3;
+  border-bottom: 1px solid var(--hairline, #e8dfd1);
+  background: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.matrixGrid[data-density="compact"] .matrixDayCell {
+  min-height: 32px;
+}
+
+.matrixDayCell:hover:not(:disabled) {
+  background: var(--yellow);
 }
 
 .matrixDayCell:focus-visible {
+  position: relative;
+  z-index: 1;
   outline: 2.5px solid var(--blue);
   outline-offset: -2px;
 }
 
-.matrixDayCell[data-status="complete"] {
+.matrixDayCell[data-week-parity="1"] {
+  background-color: color-mix(in srgb, var(--surface-2) 70%, #fff);
+}
+
+.matrixDayCell[data-status="complete"],
+.matrixDayCell[data-week-parity="1"][data-status="complete"] {
   background: var(--lime);
 }
 
-.matrixDayCell[data-status="missed"] {
+.matrixDayCell[data-status="missed"],
+.matrixDayCell[data-week-parity="1"][data-status="missed"] {
   background: #ffd9d9;
 }
 
 .matrixDayCell[data-status="pending"] {
-  border-style: dashed;
-  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  background-image: repeating-linear-gradient(135deg, transparent 0 4px, rgba(255, 225, 77, .45) 4px 7px);
 }
 
 .matrixDayCell[data-status="unscheduled"] {
   background: #f2ede3;
-  opacity: .45;
   cursor: default;
 }
 
 .matrixDayCell[data-status="pre_creation"],
 .matrixDayCell[data-status="future"] {
   background: #f8f5ee;
-  opacity: .4;
   cursor: default;
-}
-
-.matrixDayCell[data-today="true"] {
-  box-shadow: 0 0 0 2px var(--pink) inset;
-}
-
-.matrixDayCell[data-week-parity="1"] {
-  background-color: color-mix(in srgb, var(--surface-2) 70%, #fff);
 }
 
 .matrixDayCell[data-week-parity="1"][data-status="unscheduled"],
@@ -926,25 +1181,68 @@
   background-color: color-mix(in srgb, var(--surface-2) 40%, #f2ede3);
 }
 
+.matrixDayCell[data-today="true"] {
+  box-shadow: inset 2px 0 0 var(--pink), inset -2px 0 0 var(--pink);
+}
+
+.matrixDayCell[data-today="true"][data-status="pending"] {
+  box-shadow: inset 0 0 0 2px var(--pink);
+}
+
+.matrixDayCell:hover:not(:disabled)[data-status="complete"] {
+  background: color-mix(in srgb, var(--lime) 75%, var(--yellow));
+}
+
 .matrixRowTotalCell {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
-  font-weight: 800;
-  padding: 2px 4px;
-  border-left: 2px solid var(--ink);
+  padding: 2px;
   border-bottom: 1px solid var(--hairline, #e8dfd1);
   background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.matrixRowTotalCell[data-active="false"] {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.matrixRowTotalCell[data-active="true"] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--orange) 22%, var(--surface-2));
 }
 
 .matrixLegend {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
-  gap: 10px;
+  align-items: center;
+  gap: 4px 12px;
   font-size: 10.5px;
+  font-weight: 600;
   color: var(--muted);
 }
+
+.matrixLegendHint {
+  margin-left: auto;
+}
+
+.legendDot[data-legend="complete"] { background: var(--lime); }
+.legendDot[data-legend="missed"] { background: #ffd9d9; }
+.legendDot[data-legend="pending"] { background: repeating-linear-gradient(135deg, #fff 0 2px, var(--yellow) 2px 4px); }
+.legendDot[data-legend="unscheduled"] { background: #f2ede3; border-color: #b9ae9c; }
+.legendDot[data-legend="inactive"] { background: #f8f5ee; border-color: #d9cfbf; }
+
+@media (max-width: 760px) {
+  .matrixLegendHint {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+}
+
 
 /* ===== Daily / weekly progress charts ===== */
 
@@ -1097,8 +1395,7 @@
     font-size: 7px;
   }
   .streaksSection h3,
-  .streaksSection h4,
-  .asideStack > div > h3 {
+  .streaksSection h4 {
     font-size: 12px;
     margin: 0 0 6px;
   }

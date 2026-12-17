@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { CaretLeft, CaretRight, Gear, Plus } from "@phosphor-icons/react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CaretLeft, CaretRight, Gear, Plus, X } from "@phosphor-icons/react";
 import type { Habit, HabitCheckIn } from "@/lib/habits/types";
 import {
   archiveHabit,
@@ -15,35 +15,27 @@ import {
 } from "@/lib/habits/habit-service";
 import { buildMonthlyMatrix } from "@/lib/habits/monthly-matrix-utils";
 import { calculateHabitsOverview } from "@/lib/habits/streak-calendar-utils";
-import { getHabitStartDateKey, getPastDays, isHabitScheduledForDate, parseDateKey } from "@/lib/habits/streak-utils";
+import { calculateHabitStats, parseDateKey } from "@/lib/habits/streak-utils";
 import {
-  ANALYTICS_SECTION_IDS,
   DEFAULT_HABITS_UI_PREFERENCES,
   readHabitsUiPreferences,
   writeHabitsUiPreferences,
-  type AnalyticsSectionId,
 } from "@/lib/habits/ui-preferences";
 import { AllHabitsTab } from "./all-habits-tab";
 import { HabitFormModal, type HabitFormSubmitValues } from "./habit-form-modal";
-import { MonthlyMatrix } from "./monthly-matrix";
-import { DailyProgressChart, WeeklyProgressChart } from "./progress-charts";
-import { WeeklyHabitsSection } from "./weekly-habits-section";
-import { HabitStreakCard } from "./habit-streak-card";
-import { StreakCalendar } from "./streak-calendar";
-import { ActivityHeatmap } from "./activity-heatmap";
+import { MonthlyMatrix, type MatrixHabitStreak } from "./monthly-matrix";
 import { WaterGlassTracker } from "./water-glass-tracker";
 import styles from "./habit-tracker.module.css";
 
-const ANALYTICS_SECTION_LABELS: Record<AnalyticsSectionId, string> = {
-  matrix: "Matrix",
-  dailyProgress: "Daily progress",
-  weeklyProgress: "Weekly progress",
-  weeklyHabits: "Weekly habits",
-  heatmap: "Heatmap",
-};
-
 export type HabitTrackerScrollTarget = "streaks";
 
+/**
+ * Habit Tracker workspace: compact header, one summary strip, the full-month
+ * habit matrix as the primary surface, and a small water-intake glass for the
+ * configured counter habit. Habit management (edit / archive / delete /
+ * reorder) lives behind the existing Settings control and the habit names in
+ * the matrix, so the page itself stays one screen on desktop.
+ */
 export function HabitTrackerPage({
   habits,
   checkIns,
@@ -69,7 +61,10 @@ export function HabitTrackerPage({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
+  const [isManageOpen, setIsManageOpen] = useState(false);
   const [monthOffset, setMonthOffset] = useState(0);
+  const [waterHabitId, setWaterHabitId] = useState<string | null>(null);
+  const customizeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setUiPrefs(readHabitsUiPreferences());
@@ -77,11 +72,37 @@ export function HabitTrackerPage({
 
   useEffect(() => {
     if (!scrollTarget) return;
-    const id = scrollTarget === "streaks" ? "habit-tracker-streaks" : null;
-    const el = id ? document.getElementById(id) : null;
+    const el = scrollTarget === "streaks" ? document.getElementById("habit-tracker-streaks") : null;
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
     onScrollTargetHandled?.();
   }, [scrollTarget, onScrollTargetHandled]);
+
+  // Close the settings popover on outside click or Escape.
+  useEffect(() => {
+    if (!isCustomizeOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (customizeRef.current && !customizeRef.current.contains(e.target as Node)) setIsCustomizeOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsCustomizeOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isCustomizeOpen]);
+
+  useEffect(() => {
+    if (!isManageOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      // The habit form opens on top of this dialog and handles its own Escape.
+      if (e.key === "Escape" && !isModalOpen) setIsManageOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isManageOpen, isModalOpen]);
 
   const updatePrefs = (patch: Partial<typeof uiPrefs>) => {
     setUiPrefs((prev) => {
@@ -91,26 +112,27 @@ export function HabitTrackerPage({
     });
   };
 
-  const toggleAnalyticsSection = (id: AnalyticsSectionId) => {
-    const current = uiPrefs.visibleAnalyticsSections;
-    const next = current.includes(id) ? current.filter((s) => s !== id) : [...current, id];
-    updatePrefs({ visibleAnalyticsSections: next });
-  };
-
-  const sectionVisible = (id: AnalyticsSectionId) => uiPrefs.showAnalytics && uiPrefs.visibleAnalyticsSections.includes(id);
-
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
-  const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
-  const selectedHabit = useMemo(
-    () => habits.find((h) => h.id === selectedHabitId) || activeHabits[0] || null,
-    [habits, selectedHabitId, activeHabits]
+
+  const counterHabits = useMemo(() => activeHabits.filter((h) => h.habitType === "counter"), [activeHabits]);
+  const waterHabit = useMemo(
+    () => counterHabits.find((h) => h.id === waterHabitId) ?? counterHabits[0] ?? null,
+    [counterHabits, waterHabitId]
   );
+  const waterGoal = waterHabit?.goalCount ?? 8;
+  const waterProgress = useMemo(() => {
+    if (!waterHabit) return 0;
+    const todayCheckIn = checkIns.find((c) => c.habitId === waterHabit.id && c.date === todayKey);
+    if (typeof todayCheckIn?.progress === "number") return todayCheckIn.progress;
+    return todayCheckIn?.completed ? waterGoal : 0;
+  }, [checkIns, waterHabit, waterGoal, todayKey]);
 
   const today = useMemo(() => parseDateKey(todayKey), [todayKey]);
   const viewDate = useMemo(() => new Date(today.getFullYear(), today.getMonth() + monthOffset, 1), [today, monthOffset]);
   const year = viewDate.getFullYear();
   const month = viewDate.getMonth();
   const monthLabel = viewDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const monthShort = viewDate.toLocaleDateString("en-US", { month: "long" });
 
   const matrix = useMemo(
     () => buildMonthlyMatrix(activeHabits, checkIns, year, month, todayKey, weekStartsOn),
@@ -118,6 +140,15 @@ export function HabitTrackerPage({
   );
 
   const overview = useMemo(() => calculateHabitsOverview(habits, checkIns, todayKey), [habits, checkIns, todayKey]);
+
+  const streaks = useMemo(() => {
+    const map: Record<string, MatrixHabitStreak> = {};
+    for (const habit of activeHabits) {
+      const stats = calculateHabitStats(habit, checkIns, todayKey);
+      map[habit.id] = { current: stats.currentStreak, longest: stats.longestStreak };
+    }
+    return map;
+  }, [activeHabits, checkIns, todayKey]);
 
   const monthTotals = useMemo(() => {
     let scheduled = 0;
@@ -132,19 +163,6 @@ export function HabitTrackerPage({
       percent: scheduled > 0 ? Math.round((completed / scheduled) * 100) : 0,
     };
   }, [matrix]);
-
-  const past30Days = useMemo(() => getPastDays(30, todayKey), [todayKey]);
-  const selectedCompletedDates = useMemo(() => {
-    if (!selectedHabit) return new Set<string>();
-    return new Set(checkIns.filter((c) => c.habitId === selectedHabit.id && c.completed).map((c) => c.date));
-  }, [checkIns, selectedHabit]);
-
-  const selectedTodayProgress = useMemo(() => {
-    if (!selectedHabit) return 0;
-    const todayCheckIn = checkIns.find((c) => c.habitId === selectedHabit.id && c.date === todayKey);
-    if (typeof todayCheckIn?.progress === "number") return todayCheckIn.progress;
-    return todayCheckIn?.completed ? selectedHabit.goalCount ?? 8 : 0;
-  }, [checkIns, selectedHabit, todayKey]);
 
   const existingCategories = useMemo(() => {
     const set = new Set<string>();
@@ -237,7 +255,7 @@ export function HabitTrackerPage({
 
   return (
     <div className={styles.page} id="habit-tracker-page">
-      <div className={styles.header}>
+      <header className={styles.header}>
         <div className={styles.headerTitle}>
           <span className="section-kicker">LIFE SPACES</span>
           <h1>
@@ -246,11 +264,11 @@ export function HabitTrackerPage({
         </div>
 
         <div className={styles.headerActions}>
-          <div className={styles.calendarNav} style={{ marginBottom: 0 }}>
+          <div className={styles.monthNav}>
             <button type="button" className="icon-button" onClick={() => setMonthOffset((v) => v - 1)} aria-label="Previous month">
               <CaretLeft size={16} weight="bold" />
             </button>
-            <strong>{monthLabel}</strong>
+            <strong aria-live="polite">{monthLabel}</strong>
             <button type="button" className="icon-button" onClick={() => setMonthOffset((v) => v + 1)} aria-label="Next month">
               <CaretRight size={16} weight="bold" />
             </button>
@@ -266,88 +284,93 @@ export function HabitTrackerPage({
             <span>Add Habit</span>
           </button>
 
-          <div className={styles.customizeAnchor}>
+          <div className={styles.customizeAnchor} ref={customizeRef}>
             <button
               type="button"
-              className={`${styles.prefToggleBtn} ${isCustomizeOpen ? styles.active : ""}`}
+              className={`${styles.prefToggleBtn} ${styles.gearBtn} ${isCustomizeOpen ? styles.active : ""}`}
               onClick={() => setIsCustomizeOpen((v) => !v)}
-              aria-pressed={isCustomizeOpen}
-              aria-label="Customize Habit Tracker display"
-              title="Customize display"
+              aria-expanded={isCustomizeOpen}
+              aria-haspopup="true"
+              aria-label="Habit Tracker settings"
+              title="Settings"
             >
               <Gear size={15} weight="bold" />
             </button>
 
             {isCustomizeOpen && (
-              <div className={styles.customizePanel} aria-label="Habit Tracker display settings">
+              <div className={styles.customizePanel} role="group" aria-label="Habit Tracker settings">
                 <button
                   type="button"
-                  className={`${styles.prefToggleBtn} ${uiPrefs.density === "compact" ? "active" : ""}`}
+                  className={styles.menuItem}
+                  onClick={() => {
+                    setIsCustomizeOpen(false);
+                    setIsManageOpen(true);
+                  }}
+                >
+                  Manage habits
+                  <span>Edit, reorder, archive or delete</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.menuItem}
                   onClick={() => updatePrefs({ density: uiPrefs.density === "compact" ? "comfortable" : "compact" })}
                   aria-pressed={uiPrefs.density === "compact"}
                 >
-                  {uiPrefs.density === "compact" ? "Comfortable density" : "Compact density"}
+                  {uiPrefs.density === "compact" ? "Roomier rows" : "Compact rows"}
+                  <span>Matrix row height</span>
                 </button>
-                <button
-                  type="button"
-                  className={`${styles.prefToggleBtn} ${uiPrefs.showAnalytics ? "active" : ""}`}
-                  onClick={() => updatePrefs({ showAnalytics: !uiPrefs.showAnalytics })}
-                  aria-pressed={uiPrefs.showAnalytics}
-                >
-                  {uiPrefs.showAnalytics ? "Hide analytics sections" : "Show analytics sections"}
-                </button>
-                {uiPrefs.showAnalytics &&
-                  ANALYTICS_SECTION_IDS.filter((id) => id !== "matrix").map((id) => (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`${styles.categoryChip} ${uiPrefs.visibleAnalyticsSections.includes(id) ? "active" : ""}`}
-                      onClick={() => toggleAnalyticsSection(id)}
-                      aria-pressed={uiPrefs.visibleAnalyticsSections.includes(id)}
-                    >
-                      {ANALYTICS_SECTION_LABELS[id]}
-                    </button>
-                  ))}
               </div>
             )}
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Fixed-height, no-page-scroll grid on desktop: stats strip on top, matrix + aside side-by-side below.
-          Falls back to normal stacked/scrollable flow on tablet/mobile (see CSS). */}
-      <div className={styles.mainGrid}>
-        {/* Section B — Progress overview */}
-        <div className={styles.overviewGrid} aria-label="Habit progress overview">
-          <div className={styles.overviewTile}>
-            <span className={styles.overviewTileNum}>{monthTotals.percent}%</span>
-            This month
-          </div>
-          <div className={styles.overviewTile}>
-            <span className={styles.overviewTileNum}>
-              {monthTotals.completed}/{monthTotals.scheduled}
-            </span>
-            Completed / scheduled
-          </div>
-          <div className={styles.overviewTile}>
-            <span className={styles.overviewTileNum}>{overview.bestCurrentStreak}</span>
-            Current streak
-          </div>
-          <div className={styles.overviewTile}>
-            <span className={styles.overviewTileNum}>{overview.bestLongestStreak}</span>
-            Longest streak
-          </div>
-          <div className={styles.overviewTile}>
-            <span className={styles.overviewTileNum}>{overview.weeklyConsistency}%</span>
-            Weekly consistency
+      <div className={styles.summaryStrip} aria-label={`Habit summary for ${monthLabel}`}>
+        <div className={`${styles.summaryItem} ${styles.summaryMain}`}>
+          <span className={styles.summaryValue}>{monthTotals.percent}%</span>
+          <div className={styles.summaryMainBody}>
+            <span className={styles.summaryLabel}>{monthShort} completion</span>
+            <div
+              className={styles.summaryTrack}
+              role="progressbar"
+              aria-label={`${monthShort} completion`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={monthTotals.percent}
+            >
+              <span style={{ width: `${monthTotals.percent}%` }} />
+            </div>
           </div>
         </div>
+        <div className={styles.summaryItem}>
+          <span className={styles.summaryValue}>
+            {monthTotals.completed}
+            <small>/{monthTotals.scheduled}</small>
+          </span>
+          <span className={styles.summaryLabel}>Check-ins done</span>
+        </div>
+        <div className={styles.summaryItem}>
+          <span className={styles.summaryValue}>
+            <span aria-hidden="true">🔥</span> {overview.bestCurrentStreak}
+            <small>d</small>
+          </span>
+          <span className={styles.summaryLabel}>Best current streak</span>
+        </div>
+        <div className={styles.summaryItem}>
+          <span className={styles.summaryValue}>
+            <span aria-hidden="true">🏆</span> {overview.bestLongestStreak}
+            <small>d</small>
+          </span>
+          <span className={styles.summaryLabel}>Longest streak</span>
+        </div>
+      </div>
 
-        {/* Section C — Monthly habit tracking matrix (centerpiece, internally scrollable both axes) */}
-        <div className={styles.matrixPanel} id="habit-tracker-matrix">
-          <h3>Monthly habit matrix</h3>
+      <div className={styles.workspace} data-has-water={Boolean(waterHabit)}>
+        <section className={styles.matrixPanel} id="habit-tracker-streaks" aria-label="Monthly habit matrix">
           {activeHabits.length === 0 ? (
-            <p className={styles.emptyState}>Create a habit to see the monthly tracking matrix.</p>
+            <div className={styles.matrixWrap}>
+              <p className={styles.emptyState}>Create a habit to see the monthly tracking matrix.</p>
+            </div>
           ) : (
             <MonthlyMatrix
               habits={activeHabits}
@@ -355,141 +378,65 @@ export function HabitTrackerPage({
               monthLabel={monthLabel}
               todayKey={todayKey}
               density={uiPrefs.density}
+              streaks={streaks}
               onToggleCheckIn={handleToggleCheckIn}
+              onEditHabit={openEditModal}
             />
           )}
-        </div>
+        </section>
 
-        {/* Aside — everything else (charts, weekly habits, streaks/history, habit management),
-            stacked in one internally scrollable column so the page itself never scrolls. */}
-        <div className={styles.asideStack}>
-          {/* Section D & E — Daily / weekly progress */}
-          {(sectionVisible("dailyProgress") || sectionVisible("weeklyProgress")) && (
-            <div className={styles.chartsGrid}>
-              {sectionVisible("dailyProgress") && <DailyProgressChart columns={matrix.columns} />}
-              {sectionVisible("weeklyProgress") && <WeeklyProgressChart weekGroups={matrix.weekGroups} />}
-            </div>
-          )}
-
-          {sectionVisible("weeklyHabits") && (
-            <div>
-              <h3>Weekly habits</h3>
-              <WeeklyHabitsSection habits={activeHabits} checkIns={checkIns} todayKey={todayKey} />
-            </div>
-          )}
-
-          {/* Section F — Streaks & History */}
-          <div id="habit-tracker-streaks" className={styles.streaksSection}>
-            <h3>Streaks &amp; history</h3>
-
-            {habits.length === 0 ? (
-              <p className={styles.emptyState}>Create a habit to start tracking streaks and history.</p>
-            ) : (
-              <>
-                <div className={styles.streakCardGrid}>
-                  {habits.map((habit) => (
-                    <HabitStreakCard
-                      key={habit.id}
-                      habit={habit}
-                      checkIns={checkIns}
-                      todayKey={todayKey}
-                      selected={selectedHabit?.id === habit.id}
-                      onSelect={() => setSelectedHabitId(habit.id)}
-                    />
+        {waterHabit && (
+          <section className={styles.waterCard} aria-label={`${waterHabit.name}, today`}>
+            <div className={styles.waterHead}>
+              <span className={styles.waterTitle} title={waterHabit.name}>
+                <span aria-hidden="true">{waterHabit.icon || "💧"}</span> {waterHabit.name}
+              </span>
+              {counterHabits.length > 1 && (
+                <select
+                  className={styles.waterSelect}
+                  value={waterHabit.id}
+                  onChange={(e) => setWaterHabitId(e.target.value)}
+                  aria-label="Choose counter habit"
+                >
+                  {counterHabits.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.name}
+                    </option>
                   ))}
-                </div>
-
-                {selectedHabit && selectedHabit.habitType === "counter" && (
-                  <div>
-                    <h4>
-                      {selectedHabit.icon || "💧"} {selectedHabit.name} — today
-                    </h4>
-                    <WaterGlassTracker
-                      habit={selectedHabit}
-                      progress={selectedTodayProgress}
-                      goal={selectedHabit.goalCount ?? 8}
-                      onChange={(next) => void handleSetProgress(selectedHabit.id, todayKey, next)}
-                      size="lg"
-                    />
-                  </div>
-                )}
-
-                {selectedHabit && (
-                  <div>
-                    <h4>
-                      Focused habit calendar — {selectedHabit.icon || "✨"} {selectedHabit.name}
-                    </h4>
-                    <StreakCalendar habits={[selectedHabit]} checkIns={checkIns} todayKey={todayKey} weekStartsOn={weekStartsOn} />
-                  </div>
-                )}
-
-                {sectionVisible("heatmap") && (
-                  <div>
-                    <h4>Habit activity heatmap</h4>
-                    <ActivityHeatmap habits={activeHabits} checkIns={checkIns} todayKey={todayKey} />
-                  </div>
-                )}
-
-                {selectedHabit && (
-                  <div>
-                    <h4>
-                      {selectedHabit.icon || "✨"} {selectedHabit.name} — history
-                    </h4>
-                    <p className={styles.habitCardMeta}>
-                      Tap a day to toggle its check-in. Streaks recalculate automatically from check-in history.
-                    </p>
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(10, 1fr)", gap: 4 }}>
-                      {(() => {
-                        const startKey = getHabitStartDateKey(selectedHabit);
-                        return past30Days.map((dateKey) => {
-                          const notStarted = Boolean(startKey && dateKey < startKey);
-                          const scheduled = !notStarted && isHabitScheduledForDate(selectedHabit, dateKey);
-                          const done = selectedCompletedDates.has(dateKey);
-                          const day = Number(dateKey.slice(-2));
-                          const status = notStarted
-                            ? "not_started"
-                            : done
-                            ? "complete"
-                            : scheduled
-                            ? dateKey === todayKey
-                              ? "pending"
-                              : "missed"
-                            : "unscheduled";
-                          return (
-                            <button
-                              type="button"
-                              key={dateKey}
-                              className={styles.calendarCell}
-                              data-status={status}
-                              data-today={dateKey === todayKey}
-                              disabled={notStarted}
-                              onClick={() => void handleToggleCheckIn(selectedHabit.id, dateKey)}
-                              aria-label={`${dateKey}: ${
-                                notStarted
-                                  ? "before this habit existed"
-                                  : done
-                                  ? "completed, tap to undo"
-                                  : scheduled
-                                  ? "tap to mark complete"
-                                  : "not scheduled, tap to log anyway"
-                              }`}
-                              title={dateKey}
-                            >
-                              {day}
-                            </button>
-                          );
-                        });
-                      })()}
-                    </div>
-                  </div>
-                )}
-              </>
+                </select>
+              )}
+            </div>
+            <WaterGlassTracker
+              habit={waterHabit}
+              progress={waterProgress}
+              goal={waterGoal}
+              onChange={(next) => void handleSetProgress(waterHabit.id, todayKey, next)}
+              size="md"
+            />
+            {waterProgress < waterGoal && (
+              <span className={styles.waterMeta}>
+                {waterGoal - waterProgress} to go today
+              </span>
             )}
-          </div>
+          </section>
+        )}
+      </div>
 
-          {/* Section G — Habit management */}
-          <div id="habit-tracker-management">
-            <h3>Habit management</h3>
+      {isManageOpen && (
+        <div className="modal-overlay" onClick={() => setIsManageOpen(false)} role="presentation">
+          <div
+            className={`modal-card habit-modal ${styles.manageModal}`}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Manage habits"
+          >
+            <div className="modal-header">
+              <h3>Manage Habits</h3>
+              <button type="button" className="modal-close" onClick={() => setIsManageOpen(false)} aria-label="Close">
+                <X size={20} />
+              </button>
+            </div>
             <AllHabitsTab
               habits={habits}
               checkIns={checkIns}
@@ -507,7 +454,7 @@ export function HabitTrackerPage({
             />
           </div>
         </div>
-      </div>
+      )}
 
       {isModalOpen && (
         <HabitFormModal
