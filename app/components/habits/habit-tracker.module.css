@@ -2,9 +2,10 @@
 
 /* ===== Page shell =====
    Compact header, one summary strip, then the workspace: the full-month
-   matrix (primary) beside a small water-glass card. On desktop the page
-   fills the viewport below the app header and the habit rows share the
-   spare height, so a short habit list never leaves a blank area. */
+   matrix (primary) beside a column of daily-count cards (the water glass and
+   one more slot). On desktop the page fills the viewport below the app
+   header; habit rows keep their normal height and blank cells fill the rest
+   of the matrix card. */
 .page {
   --matrix-name-col: 150px;
   --matrix-cell-min: 26px;
@@ -232,7 +233,7 @@
   transition: width .25s ease;
 }
 
-/* ===== Workspace: matrix + water ===== */
+/* ===== Workspace: matrix + daily-count column ===== */
 
 .workspace {
   display: grid;
@@ -247,6 +248,73 @@
   min-width: 0;
   min-height: 0;
   scroll-margin-top: 80px;
+}
+
+.counterStack {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.counterStack > * {
+  flex: 0 0 auto;
+}
+
+.counterEmptySlot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 168px;
+  padding: 12px;
+  border: 2px dashed color-mix(in srgb, var(--ink) 45%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+
+.counterEmptySlot:hover {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+
+.counterEmptySlot:focus-visible {
+  outline: 3px solid var(--pink);
+  outline-offset: 2px;
+}
+
+.counterEmptyPlus {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 4px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--yellow);
+  box-shadow: 2px 2px 0 var(--shadow);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.counterEmptyTitle {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.counterEmptyHint {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .waterCard {
@@ -323,12 +391,23 @@
     grid-template-rows: minmax(0, 1fr);
   }
 
-  .workspace[data-has-water="false"] {
-    grid-template-columns: minmax(0, 1fr);
+  .counterStack {
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 4px 4px 0;
   }
 }
 
 @media (max-width: 1099px) {
+  .counterStack > * {
+    flex: 1 1 260px;
+  }
+
+  .counterEmptySlot {
+    min-height: 88px;
+  }
+
   .waterCard {
     flex-direction: row;
     flex-wrap: wrap;
@@ -983,10 +1062,53 @@
   display: grid;
 }
 
-/* Habit rows share any spare height (e.g. when the water card beside the
-   matrix is taller), so the card never shows an empty band below the rows. */
-.matrixRowLine + .matrixRowLine {
-  flex: 1 0 auto;
+/* Blank cells under the habit rows: they take whatever height is left in the
+   card, drawing empty row lines at the normal row height, and shrink to
+   nothing once the habit rows need the space. */
+.matrixFillerRow {
+  --matrix-row-h: 40px;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.matrixGrid[data-density="compact"] .matrixFillerRow {
+  --matrix-row-h: 32px;
+}
+
+.matrixFillerName,
+.matrixFillerCell,
+.matrixFillerStat {
+  min-height: 0;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(var(--matrix-row-h) - 1px),
+    var(--hairline, #e8dfd1) calc(var(--matrix-row-h) - 1px) var(--matrix-row-h)
+  );
+}
+
+.matrixFillerName {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  border-right: 2px solid var(--ink);
+  background-color: var(--surface);
+}
+
+.matrixFillerCell {
+  border-right: 1px solid #f2ede3;
+  background-color: #fff;
+}
+
+.matrixFillerCell[data-week-parity="1"] {
+  background-color: color-mix(in srgb, var(--surface-2) 70%, #fff);
+}
+
+.matrixFillerCell[data-today="true"] {
+  background-color: color-mix(in srgb, var(--pink) 6%, #fff);
+}
+
+.matrixFillerStat {
+  background-color: var(--surface-2);
 }
 
 .matrixCornerCell,

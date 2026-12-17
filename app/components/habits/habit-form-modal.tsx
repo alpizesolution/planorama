@@ -30,11 +30,14 @@ export type HabitFormSubmitValues = {
 
 export function HabitFormModal({
   editingHabit,
+  defaultHabitType,
   existingCategories,
   onClose,
   onSubmit,
 }: {
   editingHabit: Habit | null;
+  /** Tracking type for a new habit (e.g. "counter" from the counter slot). Ignored when editing. */
+  defaultHabitType?: HabitTrackingType;
   existingCategories: string[];
   onClose: () => void;
   onSubmit: (values: HabitFormSubmitValues) => Promise<void>;
@@ -48,7 +51,8 @@ export function HabitFormModal({
   const [customDays, setCustomDays] = useState<number[]>(editingHabit?.customDays || [1, 2, 3, 4, 5]);
   const [target, setTarget] = useState(editingHabit?.target || "");
   const [reminderTime, setReminderTime] = useState(editingHabit?.reminderTime || "");
-  const isCounter = editingHabit?.habitType === "counter";
+  const habitType: HabitTrackingType | undefined = editingHabit ? editingHabit.habitType : defaultHabitType;
+  const isCounter = habitType === "counter";
   const [goalCount, setGoalCount] = useState(String(editingHabit?.goalCount ?? 8));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -85,7 +89,7 @@ export function HabitFormModal({
         customDays: scheduleType === "custom" ? customDays : [0, 1, 2, 3, 4, 5, 6],
         target: target.trim() || undefined,
         reminderTime: reminderTime.trim() || undefined,
-        habitType: editingHabit?.habitType,
+        habitType,
         goalCount: isCounter ? Math.max(1, Math.round(Number(goalCount) || 8)) : undefined,
       });
     } catch (err: unknown) {
@@ -108,7 +112,7 @@ export function HabitFormModal({
         aria-label={editingHabit ? "Edit habit" : "Create new habit"}
       >
         <div className="modal-header">
-          <h3>{editingHabit ? "Edit Habit" : "New Habit"}</h3>
+          <h3>{editingHabit ? "Edit Habit" : isCounter ? "New Count Habit" : "New Habit"}</h3>
           <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
             <X size={20} />
           </button>
@@ -122,7 +126,7 @@ export function HabitFormModal({
               required
               autoFocus
               maxLength={120}
-              placeholder="e.g. Drink 8 glasses of water"
+              placeholder={isCounter && !editingHabit ? "e.g. Take 3 vitamins" : "e.g. Drink 8 glasses of water"}
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="habit-form-input"

@@ -169,6 +169,22 @@ export function MonthlyMatrix({
               </div>
             );
           })}
+
+          {/* Blank cells fill the rest of the card so the section keeps its full
+              height without stretching the habit rows. Decorative only. */}
+          <div className={`${styles.matrixRowLine} ${styles.matrixFillerRow}`} style={{ gridTemplateColumns }} aria-hidden="true">
+            <div className={styles.matrixFillerName} />
+            {matrix.columns.map((col, i) => (
+              <div
+                key={col.dateKey}
+                className={styles.matrixFillerCell}
+                data-today={col.isToday}
+                data-week-parity={weekParityForColumn[i]}
+              />
+            ))}
+            <div className={`${styles.matrixFillerStat} ${styles.matrixStatFirst}`} />
+            <div className={styles.matrixFillerStat} />
+          </div>
         </div>
       </div>
 

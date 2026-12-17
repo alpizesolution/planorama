@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CaretLeft, CaretRight, Gear, Plus, X } from "@phosphor-icons/react";
-import type { Habit, HabitCheckIn } from "@/lib/habits/types";
+import type { Habit, HabitCheckIn, HabitTrackingType } from "@/lib/habits/types";
 import {
   archiveHabit,
   createHabit,
@@ -26,6 +26,9 @@ import { HabitFormModal, type HabitFormSubmitValues } from "./habit-form-modal";
 import { MonthlyMatrix, type MatrixHabitStreak } from "./monthly-matrix";
 import { WaterGlassTracker } from "./water-glass-tracker";
 import styles from "./habit-tracker.module.css";
+
+/** Side slots for daily-count habits shown as glasses beside the matrix. */
+const COUNTER_SLOTS = 2;
 
 export type HabitTrackerScrollTarget = "streaks";
 
@@ -63,7 +66,8 @@ export function HabitTrackerPage({
   const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
   const [isManageOpen, setIsManageOpen] = useState(false);
   const [monthOffset, setMonthOffset] = useState(0);
-  const [waterHabitId, setWaterHabitId] = useState<string | null>(null);
+  const [counterSlotIds, setCounterSlotIds] = useState<(string | null)[]>([]);
+  const [newHabitType, setNewHabitType] = useState<HabitTrackingType | undefined>(undefined);
   const customizeRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -115,17 +119,33 @@ export function HabitTrackerPage({
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
 
   const counterHabits = useMemo(() => activeHabits.filter((h) => h.habitType === "counter"), [activeHabits]);
-  const waterHabit = useMemo(
-    () => counterHabits.find((h) => h.id === waterHabitId) ?? counterHabits[0] ?? null,
-    [counterHabits, waterHabitId]
-  );
-  const waterGoal = waterHabit?.goalCount ?? 8;
-  const waterProgress = useMemo(() => {
-    if (!waterHabit) return 0;
-    const todayCheckIn = checkIns.find((c) => c.habitId === waterHabit.id && c.date === todayKey);
+  // Two side slots for daily-count habits (the water glass and one more).
+  // A slot shows the habit picked for it, else the next unused count habit,
+  // else an "Add a count habit" button.
+  const counterSlots = useMemo(() => {
+    const picked: (Habit | null)[] = [];
+    const used = new Set<string>();
+    for (let slot = 0; slot < COUNTER_SLOTS; slot++) {
+      const chosen = counterHabits.find((h) => h.id === counterSlotIds[slot] && !used.has(h.id));
+      const next = chosen ?? counterHabits.find((h) => !used.has(h.id)) ?? null;
+      if (next) used.add(next.id);
+      picked.push(next);
+    }
+    return picked;
+  }, [counterHabits, counterSlotIds]);
+  const counterProgress = (habit: Habit) => {
+    const goal = habit.goalCount ?? 8;
+    const todayCheckIn = checkIns.find((c) => c.habitId === habit.id && c.date === todayKey);
     if (typeof todayCheckIn?.progress === "number") return todayCheckIn.progress;
-    return todayCheckIn?.completed ? waterGoal : 0;
-  }, [checkIns, waterHabit, waterGoal, todayKey]);
+    return todayCheckIn?.completed ? goal : 0;
+  };
+  const chooseCounterForSlot = (slot: number, habitId: string) => {
+    setCounterSlotIds((prev) => {
+      const next = [...prev];
+      next[slot] = habitId;
+      return next;
+    });
+  };
 
   const today = useMemo(() => parseDateKey(todayKey), [todayKey]);
   const viewDate = useMemo(() => new Date(today.getFullYear(), today.getMonth() + monthOffset, 1), [today, monthOffset]);
@@ -172,6 +192,12 @@ export function HabitTrackerPage({
 
   const openAddModal = () => {
     setEditingHabit(null);
+    setNewHabitType(undefined);
+    setIsModalOpen(true);
+  };
+  const openAddCounterModal = () => {
+    setEditingHabit(null);
+    setNewHabitType("counter");
     setIsModalOpen(true);
   };
   const openEditModal = (habit: Habit) => {
@@ -365,7 +391,7 @@ export function HabitTrackerPage({
         </div>
       </div>
 
-      <div className={styles.workspace} data-has-water={Boolean(waterHabit)}>
+      <div className={styles.workspace}>
         <section className={styles.matrixPanel} id="habit-tracker-streaks" aria-label="Monthly habit matrix">
           {activeHabits.length === 0 ? (
             <div className={styles.matrixWrap}>
@@ -385,41 +411,57 @@ export function HabitTrackerPage({
           )}
         </section>
 
-        {waterHabit && (
-          <section className={styles.waterCard} aria-label={`${waterHabit.name}, today`}>
-            <div className={styles.waterHead}>
-              <span className={styles.waterTitle} title={waterHabit.name}>
-                <span aria-hidden="true">{waterHabit.icon || "💧"}</span> {waterHabit.name}
-              </span>
-              {counterHabits.length > 1 && (
-                <select
-                  className={styles.waterSelect}
-                  value={waterHabit.id}
-                  onChange={(e) => setWaterHabitId(e.target.value)}
-                  aria-label="Choose counter habit"
-                >
-                  {counterHabits.map((h) => (
-                    <option key={h.id} value={h.id}>
-                      {h.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-            <WaterGlassTracker
-              habit={waterHabit}
-              progress={waterProgress}
-              goal={waterGoal}
-              onChange={(next) => void handleSetProgress(waterHabit.id, todayKey, next)}
-              size="md"
-            />
-            {waterProgress < waterGoal && (
-              <span className={styles.waterMeta}>
-                {waterGoal - waterProgress} to go today
-              </span>
-            )}
-          </section>
-        )}
+        <aside className={styles.counterStack} aria-label="Daily counts">
+          {counterSlots.map((habit, slot) =>
+            habit ? (
+              <section key={habit.id} className={styles.waterCard} aria-label={`${habit.name}, today`}>
+                <div className={styles.waterHead}>
+                  <span className={styles.waterTitle} title={habit.name}>
+                    <span aria-hidden="true">{habit.icon || "💧"}</span> {habit.name}
+                  </span>
+                  {counterHabits.length > COUNTER_SLOTS && (
+                    <select
+                      className={styles.waterSelect}
+                      value={habit.id}
+                      onChange={(e) => chooseCounterForSlot(slot, e.target.value)}
+                      aria-label={`Choose the count habit for slot ${slot + 1}`}
+                    >
+                      {counterHabits.map((h) => (
+                        <option key={h.id} value={h.id}>
+                          {h.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                <WaterGlassTracker
+                  habit={habit}
+                  progress={counterProgress(habit)}
+                  goal={habit.goalCount ?? 8}
+                  onChange={(next) => void handleSetProgress(habit.id, todayKey, next)}
+                  size="md"
+                />
+                {counterProgress(habit) < (habit.goalCount ?? 8) && (
+                  <span className={styles.waterMeta}>
+                    {(habit.goalCount ?? 8) - counterProgress(habit)} to go today
+                  </span>
+                )}
+              </section>
+            ) : (
+              <button
+                key={`empty-${slot}`}
+                type="button"
+                className={styles.counterEmptySlot}
+                onClick={openAddCounterModal}
+                aria-label="Add a count habit, like glasses of water or vitamins"
+              >
+                <span className={styles.counterEmptyPlus} aria-hidden="true">+</span>
+                <span className={styles.counterEmptyTitle}>Add a count habit</span>
+                <span className={styles.counterEmptyHint}>Vitamins, steps, pages…</span>
+              </button>
+            )
+          )}
+        </aside>
       </div>
 
       {isManageOpen && (
@@ -459,6 +501,7 @@ export function HabitTrackerPage({
       {isModalOpen && (
         <HabitFormModal
           editingHabit={editingHabit}
+          defaultHabitType={newHabitType}
           existingCategories={existingCategories}
           onClose={() => setIsModalOpen(false)}
           onSubmit={handleSubmitForm}
