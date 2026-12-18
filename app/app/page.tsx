@@ -19,6 +19,7 @@ import {
   Sliders,
   Settings as SettingsIcon,
   CalendarClock as CalendarClockIcon,
+  Timer,
 } from "lucide-react";
 import { createTask, getTasks, removeTask, updateTask } from "@/lib/schedule/task-service";
 import { nextOccurrenceTask } from "@/lib/schedule/recurrence";
@@ -63,6 +64,9 @@ import type { LocalHolidayPreferences } from "@/lib/holidays/types";
 import { UserProfileButton } from "@/app/components/auth/user-profile-button";
 import { PomodoroProvider } from "@/app/components/pomodoro/pomodoro-provider";
 import { FloatingPomodoroTimer } from "@/app/components/pomodoro/floating-pomodoro-timer";
+import { TimeFocusProvider } from "@/app/components/time-focus/time-focus-provider";
+import { TimeFocusView } from "@/app/components/time-focus/time-focus-view";
+import { ActiveTimersChip } from "@/app/components/time-focus/active-timers-chip";
 import { HeaderViewNav } from "@/app/components/header-view-nav";
 import {
   executeTwoWaySync,
@@ -2541,7 +2545,7 @@ export default function HomePage() {
     />
   );
 
-  return <PomodoroProvider><main
+  return <PomodoroProvider><TimeFocusProvider><main
     className="app-shell"
     style={{
       "--calendar-theme-bg": resolvedTheme.calendarBg,
@@ -2586,6 +2590,7 @@ export default function HomePage() {
         />
 
         <div className="topbar-actions">
+          <ActiveTimersChip onOpen={() => { setView("timeFocus"); syncViewUrl("timeFocus"); }} />
           <button
             type="button"
             className="mobile-header-sidebar-btn"
@@ -2796,6 +2801,10 @@ export default function HomePage() {
                 onViewDay={() => {
                   setView("day");
                   syncViewUrl("day");
+                }}
+                onOpenTimeFocus={() => {
+                  setView("timeFocus");
+                  syncViewUrl("timeFocus");
                 }}
                 onOpenPreferences={() => openSettings("dashboard")}
               showYourSpaces={preferences.showYourSpaces}
@@ -3015,6 +3024,8 @@ export default function HomePage() {
               itemStyles={preferences.itemStyles ?? DEFAULT_ITEM_STYLES}
             />
           )}
+
+          {view === "timeFocus" && <TimeFocusView tasks={calendarItems} />}
 
           {view === "holidays" && (
             <HolidaysView
@@ -3293,7 +3304,7 @@ export default function HomePage() {
 
       <button
         type="button"
-        className={`mobile-nav-item ${isMoreMenuOpen || ["agenda", "holidays", "settings"].includes(view) ? "is-active" : ""}`}
+        className={`mobile-nav-item ${isMoreMenuOpen || ["agenda", "holidays", "timeFocus", "settings"].includes(view) ? "is-active" : ""}`}
         onClick={() => setIsMoreMenuOpen((prev) => !prev)}
         aria-label="More views and options"
         aria-expanded={isMoreMenuOpen}
@@ -3474,6 +3485,24 @@ export default function HomePage() {
 
             <button
               type="button"
+              className={`mobile-more-card ${view === "timeFocus" ? "is-selected" : ""}`}
+              onClick={() => {
+                setView("timeFocus");
+                syncViewUrl("timeFocus");
+                setIsMoreMenuOpen(false);
+              }}
+            >
+              <span className="more-card-icon" style={{ background: "#ffe14d" }}>
+                <Timer size={20} />
+              </span>
+              <div className="more-card-info">
+                <strong>Time &amp; Focus</strong>
+                <small>Clock, alarms, timers, Pomodoro</small>
+              </div>
+            </button>
+
+            <button
+              type="button"
               className="mobile-more-card"
               onClick={() => {
                 setSidebarOpen(true);
@@ -3509,6 +3538,6 @@ export default function HomePage() {
         </div>
       </div>
     )}
-    <FloatingPomodoroTimer />
-  </main></PomodoroProvider>;
+    {view !== "timeFocus" && <FloatingPomodoroTimer />}
+  </main></TimeFocusProvider></PomodoroProvider>;
 }

@@ -40,7 +40,7 @@ import { HolidayBanner } from "./holiday-banner";
 import { toDateKey, formatWeekRange } from "@/lib/calendar/date-utils";
 import { isTaskItem } from "@/lib/calendar/item-classifier";
 
-export type DayAppView = "dashboard" | "day" | "month" | "year" | "yearline" | "agenda" | "week" | "workWeek" | "kanban" | "holidays" | "settings" | "habits";
+export type DayAppView = "dashboard" | "day" | "month" | "year" | "yearline" | "agenda" | "week" | "workWeek" | "kanban" | "holidays" | "timeFocus" | "settings" | "habits";
 
 export interface WeekViewProps {
   weekDays: Date[];
