@@ -150,7 +150,7 @@ export function WorldSection() {
   );
 }
 
-function DayNight({ hour }: { hour: number }) {
+export function DayNight({ hour }: { hour: number }) {
   const day = isDaytime(hour);
   return (
     <span className={`tf-daynight ${day ? "is-day" : "is-night"}`}>

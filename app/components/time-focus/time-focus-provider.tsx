@@ -73,6 +73,17 @@ export function useNow(intervalMs = 250) {
   return now;
 }
 
+/** Like useNow, but returns null until mounted so server-rendered HTML and the first client render match (no hydration mismatch). */
+export function useNowSafe(intervalMs = 1000): number | null {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), intervalMs);
+    return () => window.clearInterval(id);
+  }, [intervalMs]);
+  return now;
+}
+
 const sanAlarms = (r: unknown) => sanitizeAlarms(r);
 const sanTimers = (r: unknown) => sanitizeTimers(r);
 const sanRings = (r: unknown) => sanitizeRings(r);

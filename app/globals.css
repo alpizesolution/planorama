@@ -3488,15 +3488,9 @@ button.nav-item{background:transparent;cursor:pointer}
 .pomodoro-settings { margin-top:10px; }
 .pomodoro-settings summary { display:inline-block; list-style:none; }
 .pomodoro-settings label { margin-top:8px; }
-.pomodoro-floating { position:fixed; right:84px; bottom:24px; z-index:110; display:flex; align-items:center; gap:10px; padding:9px 11px; border:2px solid var(--ink); border-radius:12px; background:#fff; box-shadow:3px 3px 0 var(--shadow); }
-.pomodoro-floating span { font-size:10px; font-weight:800; }
-.pomodoro-floating strong { font-family:var(--font-display); font-size:16px; }
-.pomodoro-floating button { padding:5px 8px; border:1.5px solid var(--ink); border-radius:6px; background:var(--yellow); font-size:10px; font-weight:800; cursor:pointer; }
-.pomodoro-floating.is-expanded { padding:12px; }
 .pomodoro-save-warning { position:fixed; left:50%; bottom:24px; z-index:111; display:flex; align-items:center; gap:10px; max-width:min(520px, calc(100vw - 32px)); padding:9px 12px; transform:translateX(-50%); border:2px solid var(--ink); border-radius:12px; background:var(--yellow); box-shadow:3px 3px 0 var(--shadow); font-size:12px; font-weight:700; line-height:1.35; }
 .pomodoro-save-warning button { flex:none; padding:5px 8px; border:1.5px solid var(--ink); border-radius:6px; background:#fff; font-size:10px; font-weight:800; cursor:pointer; }
 @media (max-width:600px) {
-  .pomodoro-floating { right:16px; bottom:calc(84px + var(--safe-bottom)); }
   .pomodoro-save-warning { bottom:calc(144px + var(--safe-bottom)); }
 }
 
@@ -16671,3 +16665,56 @@ html, body {
 .dashboard-workspace-container .sidebar-section-title {
   font-size: 10px;
 }
+
+/* ── Single-row header (≥769px): brand · nav (beside the title) · date/time + Pomodoro · actions ── */
+.header-clock-group{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.date-chip-time{padding-left:8px;border-left:2px solid var(--ink);font-variant-numeric:tabular-nums;font-weight:800}
+.header-pomodoro-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;min-height:36px;padding:0 9px;border:var(--border);border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;box-shadow:2px 2px 0 var(--shadow);transition:background .15s ease,transform .12s ease}
+.header-pomodoro-btn:hover{background:#fffaf0;transform:translateY(-1px)}
+.header-pomodoro-btn:focus-visible{outline:2.5px solid var(--blue);outline-offset:2px}
+.header-pomodoro-btn{position:relative}
+.header-pomo-cluster{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.header-pomo-pill{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:36px;padding:0 11px;border:var(--border);border-radius:9px;background:var(--pink);color:#fff;font-family:var(--font-display);font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.2px;white-space:nowrap;cursor:pointer;box-shadow:2px 2px 0 var(--shadow);transition:background .15s ease,transform .12s ease}
+.header-pomo-pill:hover{transform:translateY(-1px)}
+.header-pomo-pill:focus-visible{outline:2.5px solid var(--blue);outline-offset:2px}
+.header-pomo-pill.mode-shortBreak,.header-pomo-pill.mode-longBreak{background:var(--lime);color:var(--ink)}
+.header-pomo-pill.is-paused{background:#fff;color:var(--ink);border-style:dashed}
+@media (max-width:768px){.header-pomo-pill{min-height:34px;padding:0 8px;font-size:13px}.header-pomo-cluster{gap:5px}}
+.header-pomodoro-dot{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border:2px solid var(--ink);border-radius:50%;background:var(--pink);animation:header-pomo-pulse 1.6s ease-in-out infinite}
+@keyframes header-pomo-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
+@media (prefers-reduced-motion:reduce){.header-pomodoro-dot{animation:none}}
+@media (min-width:769px){
+  .sticky-header .sticky-header-inner{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:clamp(10px,1.4vw,20px)}
+  .sticky-header .brand-group{flex:0 0 auto;width:auto;order:0}
+  /* The nav keeps ONE row; if space runs out it scrolls sideways instead of wrapping or overlapping. */
+  .sticky-header .view-switcher-container{order:1;flex:0 1 auto;min-width:0;width:auto;margin:0;padding:0 2px 2px;margin-bottom:-2px;justify-self:auto;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  .sticky-header .view-switcher-container::-webkit-scrollbar{display:none}
+  .sticky-header .view-switcher{max-width:none;width:max-content;flex-wrap:nowrap}
+  /* Dropdown is fixed so the scrolling nav cannot clip it. */
+  .sticky-header .vs-menu{position:fixed;top:64px;left:auto}
+  .sticky-header .topbar-actions{order:2;flex:0 0 auto;margin-left:auto;min-width:0}
+  .sticky-header .topbar-actions button,.sticky-header .topbar-actions .date-chip{white-space:nowrap;flex:0 0 auto}
+  .sticky-header .date-chip{display:flex}
+  .sticky-header .date-chip-full{display:inline}
+  .sticky-header .date-chip-compact{display:none}
+}
+@media (min-width:769px) and (max-width:1199px){
+  .sticky-header .date-chip-full,.sticky-header .date-chip .date-dot{display:none}
+  .sticky-header .date-chip-time{padding-left:0;border-left:0}
+}
+@media (max-width:768px){
+  .sticky-header .date-chip{display:flex!important}
+  .sticky-header .date-chip-full,.sticky-header .date-chip-compact,.sticky-header .date-chip .date-dot{display:none!important}
+  .sticky-header .date-chip-time{padding-left:0;border-left:0}
+  .header-clock-group{gap:6px}
+  .header-pomodoro-btn{min-width:34px;min-height:34px}
+}
+@media (max-width:339px){
+  .sticky-header .date-chip{display:none!important}
+}
+@media (min-width:769px) and (max-width:900px){
+  .sticky-header .sign-in-btn-label,.sticky-header .sign-in-btn-label-short{display:none}
+  .sticky-header .google-sign-in-btn{padding-inline:9px}
+}
+/* Narrow phones: with an active Pomodoro the countdown pill takes the chip's room so the header stays on one row. */
+@media (max-width:420px){.sticky-header .has-pomo .date-chip{display:none!important}}

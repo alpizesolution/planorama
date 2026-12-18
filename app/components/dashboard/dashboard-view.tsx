@@ -41,6 +41,7 @@ import { WeeklyProgressWidget } from "./weekly-progress-widget";
 import { DashboardCustomizationModal } from "./dashboard-customization-modal";
 import { PomodoroWidget } from "../pomodoro/pomodoro-widget";
 import { YourSpacesSection } from "./your-spaces-section";
+import { TimeFocusDashboardSection, type DashboardTimeFocusTab } from "./time-focus-section";
 
 import type { ItemColorPreferences, ItemStylesPreferences } from "@/lib/calendar/item-color";
 import type { GoogleCalendarConfig } from "@/lib/google-calendar/types";
@@ -61,6 +62,7 @@ interface DashboardViewProps {
   onViewCalendar: () => void;
   onViewDay?: () => void;
   onOpenTimeFocus?: () => void;
+  onOpenTimeFocusTab?: (tab: DashboardTimeFocusTab) => void;
   onOpenPreferences: () => void;
   onRestoreWidgets: () => void;
   onSaveWidgetConfigs?: (nextWidgets: DashboardWidgetConfig[]) => void;
@@ -131,6 +133,7 @@ export function DashboardView({
   onViewCalendar,
   onViewDay,
   onOpenTimeFocus,
+  onOpenTimeFocusTab,
   onRestoreWidgets,
   onSaveWidgetConfigs,
   showToast,
@@ -708,6 +711,8 @@ export function DashboardView({
         if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
         else { onShowYourSpacesChange?.(true); setIsCustomizeModalOpen(true); }
       }} />}
+
+      {onOpenTimeFocusTab && <TimeFocusDashboardSection onOpen={onOpenTimeFocusTab} />}
 
       {activeWidgets.length === 0 ? (
         <div className="dashboard-empty-all neo-card">

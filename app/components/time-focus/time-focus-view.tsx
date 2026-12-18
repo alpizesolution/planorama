@@ -41,6 +41,12 @@ export function TimeFocusView({ tasks }: { tasks: PlannerTask[] }) {
     setTab(initial);
   }, []);
 
+  useEffect(() => {
+    const onTab = (e: Event) => { const t = (e as CustomEvent).detail; if (isTab(t)) setTab(t); };
+    window.addEventListener("planorama:timefocus-tab", onTab);
+    return () => window.removeEventListener("planorama:timefocus-tab", onTab);
+  }, []);
+
   const select = useCallback((next: TimeFocusTab) => {
     setTab(next);
     try { window.localStorage.setItem(TF_KEYS.tab, next); } catch { /* optional */ }

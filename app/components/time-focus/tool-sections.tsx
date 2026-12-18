@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { BellRinging, Flag, Pause, PencilSimple, Play, Plus, SpeakerHigh, Trash, ArrowCounterClockwise, WarningCircle } from "@phosphor-icons/react";
 import { useDialogFocus } from "./use-dialog-focus";
 import { useNow, useTimeFocus } from "./time-focus-provider";
@@ -12,7 +13,7 @@ import { SOUND_OPTIONS, previewSound } from "@/lib/time-focus/audio";
 import { MAX_CUSTOM_SOUND_BYTES, customSoundUrl, loadCustomSound, saveCustomSound } from "@/lib/time-focus/sound-store";
 import type { Alarm, AlarmSound } from "@/lib/time-focus/types";
 
-function SoundPicker({ id, value, onChange }: { id: string; value: AlarmSound; onChange: (s: AlarmSound) => void }) {
+export function SoundPicker({ id, value, onChange }: { id: string; value: AlarmSound; onChange: (s: AlarmSound) => void }) {
   const [error, setError] = useState("");
   const [hasCustom, setHasCustom] = useState(() => customSoundUrl() !== null);
   const [previewNote, setPreviewNote] = useState("");
@@ -45,40 +46,72 @@ function SoundPicker({ id, value, onChange }: { id: string; value: AlarmSound; o
 
 /* ------------------------------ Alarms ------------------------------ */
 
-type AlarmDraft = Omit<Alarm, "id"> & { id?: string };
-const NEW_ALARM = (): AlarmDraft => ({ label: "", time: "07:00", days: [], enabled: true, sound: "chime", snoozeMinutes: 5 });
+export type AlarmDraft = Omit<Alarm, "id"> & { id?: string };
+export const NEW_ALARM = (): AlarmDraft => ({ label: "", time: "07:00", days: [], enabled: true, sound: "chime", snoozeMinutes: 5 });
 const draftKey = (d: AlarmDraft) => JSON.stringify([d.id, d.label.trim(), d.time, d.days, d.sound, d.snoozeMinutes]);
+
+/** The full alarm editor (also used by the header Widgets Panel). Focus trap, restore and unsaved-edit guard included. */
+export function AlarmEditorDialog({ initial, onSave, onClose }: { initial: AlarmDraft; onSave: (d: AlarmDraft) => void; onClose: () => void }) {
+  const [draft, setDraft] = useState<AlarmDraft>(initial);
+  const [error, setError] = useState("");
+  const initialKey = useRef(draftKey(initial)).current;
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const requestClose = useCallback(() => {
+    // Never discard unsaved edits by accident (Escape, backdrop click or Cancel). Prompt outside any state updater.
+    if (draftKey(draftRef.current) !== initialKey && !window.confirm("Discard your unsaved changes to this alarm?")) return;
+    onClose();
+  }, [initialKey, onClose]);
+  useDialogFocus(dialogRef, true, requestClose);
+  const submit = () => {
+    if (!parseTime(draft.time)) { setError("Enter a valid time."); return; }
+    onSave({ ...draft, label: draft.label.trim() });
+  };
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div className="tf tf-portal"><div className="tf-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) requestClose(); }}>
+              <div className="tf-modal" role="dialog" aria-modal="true" aria-labelledby="tf-alarm-title" ref={dialogRef} tabIndex={-1}>
+                <h3 id="tf-alarm-title" className="tf-h3 tf-modal-title">{draft.id ? "Edit alarm" : "New alarm"}</h3>
+                <div className="tf-modal-body">
+                <div className="tf-field"><label htmlFor="tf-al-time" className="tf-label">Time</label>
+                  <input id="tf-al-time" type="time" className="tf-input tf-input-time" value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} aria-invalid={Boolean(error)} /></div>
+                <div className="tf-field"><label htmlFor="tf-al-label" className="tf-label">Label</label>
+                  <input id="tf-al-label" type="text" className="tf-input" maxLength={60} placeholder="e.g. Stand-up meeting" value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} /></div>
+                <fieldset className="tf-fieldset"><legend>Repeat <span className="tf-note">({describeRepeat(draft.days)})</span></legend>
+                  <div className="tf-days">
+                    {DAY_LETTERS.map((l, d) => (
+                      <button key={d} type="button" aria-pressed={draft.days.includes(d)} aria-label={DAY_NAMES[d]} className={draft.days.includes(d) ? "is-on" : ""}
+                        onClick={() => setDraft({ ...draft, days: draft.days.includes(d) ? draft.days.filter((x) => x !== d) : [...draft.days, d].sort() })}>{l}</button>
+                    ))}
+                  </div>
+                </fieldset>
+                <div className="tf-field"><label htmlFor="tf-al-snooze" className="tf-label">Snooze length</label>
+                  <select id="tf-al-snooze" className="tf-input" value={draft.snoozeMinutes} onChange={(e) => setDraft({ ...draft, snoozeMinutes: Number(e.target.value) })}>
+                    {[1, 5, 10, 15, 30].map((m) => <option key={m} value={m}>{m} minute{m > 1 ? "s" : ""}</option>)}
+                  </select></div>
+                <SoundPicker id="tf-al-sound" value={draft.sound} onChange={(sound) => setDraft({ ...draft, sound })} />
+                {error && <p className="tf-error" role="alert">{error}</p>}
+                </div>
+                <div className="tf-modal-actions">
+                  <button type="button" className="tf-btn" onClick={requestClose}>Cancel</button>
+                  <button type="button" className="tf-btn tf-btn-primary" onClick={submit}>Save alarm</button>
+                </div>
+              </div>
+            </div>
+            </div>,
+    document.body,
+  );
+}
 
 export function AlarmsSection() {
   const { alarms, saveAlarm, deleteAlarm, toggleAlarm, dismissMissed, rescheduleMissed, prefs, notificationPermission, requestNotificationPermission, audioState, enableSound } = useTimeFocus();
   const now = useNow(1000);
-  const [draft, setDraft] = useState<AlarmDraft | null>(null);
-  const [initialKey, setInitialKey] = useState("");
-  const [error, setError] = useState("");
-  const dialogRef = useRef<HTMLDivElement | null>(null);
-
-  const openEditor = (d: AlarmDraft) => { setDraft(d); setInitialKey(draftKey(d)); setError(""); };
-  const draftRef = useRef<AlarmDraft | null>(null);
-  draftRef.current = draft;
-  const requestClose = useCallback(() => {
-    const cur = draftRef.current;
-    if (!cur) return;
-    // Never discard unsaved edits by accident (Escape, backdrop click or Cancel). Prompt outside any state updater.
-    if (draftKey(cur) !== initialKey && !window.confirm("Discard your unsaved changes to this alarm?")) return;
-    setDraft(null);
-  }, [initialKey]);
-  useDialogFocus(dialogRef, draft !== null, requestClose);
+  const [editing, setEditing] = useState<AlarmDraft | null>(null);
+  const openEditor = (d: AlarmDraft) => setEditing(d);
 
   const sorted = useMemo(() => [...alarms].sort((a, b) => a.time.localeCompare(b.time)), [alarms]);
   const missed = sorted.filter((a) => a.missedOccurrence != null);
-  const submit = () => {
-    if (!draft) return;
-    if (!parseTime(draft.time)) { setError("Enter a valid time."); return; }
-    saveAlarm({ ...draft, label: draft.label.trim() });
-    setDraft(null);
-    setError("");
-  };
-
   return (
     <div className="tf-stack">
       <div className="tf-toolbar">
@@ -142,35 +175,7 @@ export function AlarmsSection() {
         </ul>
       )}
 
-      {draft && (
-        <div className="tf-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) requestClose(); }}>
-          <div className="tf-modal" role="dialog" aria-modal="true" aria-labelledby="tf-alarm-title" ref={dialogRef} tabIndex={-1}>
-            <h3 id="tf-alarm-title" className="tf-h3">{draft.id ? "Edit alarm" : "New alarm"}</h3>
-            <div className="tf-field"><label htmlFor="tf-al-time" className="tf-label">Time</label>
-              <input id="tf-al-time" type="time" className="tf-input tf-input-time" value={draft.time} onChange={(e) => setDraft({ ...draft, time: e.target.value })} aria-invalid={Boolean(error)} /></div>
-            <div className="tf-field"><label htmlFor="tf-al-label" className="tf-label">Label</label>
-              <input id="tf-al-label" type="text" className="tf-input" maxLength={60} placeholder="e.g. Stand-up meeting" value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} /></div>
-            <fieldset className="tf-fieldset"><legend>Repeat <span className="tf-note">({describeRepeat(draft.days)})</span></legend>
-              <div className="tf-days">
-                {DAY_LETTERS.map((l, d) => (
-                  <button key={d} type="button" aria-pressed={draft.days.includes(d)} aria-label={DAY_NAMES[d]} className={draft.days.includes(d) ? "is-on" : ""}
-                    onClick={() => setDraft({ ...draft, days: draft.days.includes(d) ? draft.days.filter((x) => x !== d) : [...draft.days, d].sort() })}>{l}</button>
-                ))}
-              </div>
-            </fieldset>
-            <div className="tf-field"><label htmlFor="tf-al-snooze" className="tf-label">Snooze length</label>
-              <select id="tf-al-snooze" className="tf-input" value={draft.snoozeMinutes} onChange={(e) => setDraft({ ...draft, snoozeMinutes: Number(e.target.value) })}>
-                {[1, 5, 10, 15, 30].map((m) => <option key={m} value={m}>{m} minute{m > 1 ? "s" : ""}</option>)}
-              </select></div>
-            <SoundPicker id="tf-al-sound" value={draft.sound} onChange={(sound) => setDraft({ ...draft, sound })} />
-            {error && <p className="tf-error" role="alert">{error}</p>}
-            <div className="tf-modal-actions">
-              <button type="button" className="tf-btn" onClick={requestClose}>Cancel</button>
-              <button type="button" className="tf-btn tf-btn-primary" onClick={submit}>Save alarm</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {editing && <AlarmEditorDialog initial={editing} onClose={() => setEditing(null)} onSave={(d) => { saveAlarm(d); setEditing(null); }} />}
     </div>
   );
 }
