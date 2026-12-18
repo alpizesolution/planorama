@@ -11,7 +11,7 @@ import {
 import { withPomodoroCoordination } from "@/lib/pomodoro/coordination";
 import { pomodoroDurationSeconds } from "@/lib/pomodoro/logic";
 import { createCompletionSound, notifyCompletion } from "@/lib/pomodoro/alerts";
-import { flushUnsavedHistory, isCompletionDue, persistSessionDetailed, runCompletion } from "@/lib/pomodoro/completion";
+import { adoptStoredHistory, flushUnsavedHistory, isCompletionDue, persistSessionDetailed, runCompletion } from "@/lib/pomodoro/completion";
 import {
   POMODORO_HISTORY_KEY,
   POMODORO_SETTINGS_KEY,
@@ -101,10 +101,12 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
     setSaveWarning(false);
   }, []);
 
-  const persist = useCallback((next: PomodoroSession) => {
+  // `base` is the session the action was built from; a newer stored session makes the action stale and it is not applied.
+  const persist = useCallback((next: PomodoroSession, base?: PomodoroSession) => {
     const storage = getBrowserStorage();
-    void persistSessionDetailed({ next, storage, coordinate: withPomodoroCoordination }).then(({ session: saved, persisted }) => {
-      setSession(saved);
+    void persistSessionDetailed({ next, base, storage, coordinate: withPomodoroCoordination }).then(({ session: saved, persisted }) => {
+      // A slower, older result must not replace a newer session this tab already shows.
+      setSession((current) => (saved.revision >= current.revision ? saved : current));
       if (!persisted) {
         markUnsaved();
         return;
@@ -113,6 +115,7 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
         // Storage works again: save completed sessions this tab was still holding.
         const flushed = flushUnsavedHistory(storage, historyRef.current);
         if (flushed.saved) {
+          historyRef.current = flushed.history;
           setHistory(flushed.history);
           markSaved();
         } else {
@@ -122,14 +125,15 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
     });
   }, [markSaved, markUnsaved]);
 
-  const completeSession = useCallback(async (observed: PomodoroSession) => {
+  // Resolves with the session to show next, or null when this exact completion is already in flight.
+  const completeSession = useCallback(async (observed: PomodoroSession): Promise<PomodoroSession | null> => {
     const key = `${observed.id}:${observed.revision}`;
-    if (completingRef.current === key) return;
+    if (completingRef.current === key) return null;
     completingRef.current = key;
     const result = await runCompletion({
       observed,
       settings,
-      memoryHistory: history,
+      memoryHistory: historyRef.current,
       now: Date.now(),
       storage: getBrowserStorage(),
       coordinate: withPomodoroCoordination,
@@ -138,11 +142,13 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
         playSound: () => soundRef.current.play(),
       },
     });
+    historyRef.current = result.history;
     setHistory(result.history);
     setSession(result.session);
     if (!result.persisted) markUnsaved();
     else if (result.won && unsavedRef.current) markSaved();
-  }, [history, settings, markSaved, markUnsaved]);
+    return result.session;
+  }, [settings, markSaved, markUnsaved]);
 
   useEffect(() => {
     if (session.status !== "running") return;
@@ -163,7 +169,10 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
           if (next) setSession(next);
         }
         if (event.key === POMODORO_HISTORY_KEY && event.newValue) {
-          setHistory(sanitizeHistory(JSON.parse(event.newValue)));
+          // Entries this tab could not save stay in memory; the warning stays up until they are written.
+          const adopted = adoptStoredHistory(sanitizeHistory(JSON.parse(event.newValue)), historyRef.current, unsavedRef.current);
+          historyRef.current = adopted;
+          setHistory(adopted);
         }
       } catch (error) {
         console.warn("Planorama Pomodoro: ignored an unreadable update from another tab.", error);
@@ -196,20 +205,33 @@ export function PomodoroProvider({ children }: { children: React.ReactNode }) {
     });
   }, [persist, primeSound, session, settings]);
 
+  // Apply a user action to the current session. If its time is already up, finish it first so the
+  // action cannot pause, reset or skip a session that should have completed. Only a task change is
+  // still applied afterwards, to whatever session follows.
+  const act = useCallback((build: (current: PomodoroSession) => PomodoroSession, applyAfterCompletion = false) => {
+    if (isCompletionDue(session, Date.now())) {
+      void completeSession(session).then((completed) => {
+        if (completed && applyAfterCompletion) persist(build(completed), completed);
+      });
+      return;
+    }
+    persist(build(session), session);
+  }, [completeSession, persist, session]);
+
   const pause = useCallback(() => {
     if (session.status !== "running") return;
-    persist({ ...session, status: "paused", endAt: null, pausedAt: Date.now(), remainingSeconds });
-  }, [persist, session, remainingSeconds]);
+    act((current) => ({ ...current, status: "paused", endAt: null, pausedAt: Date.now(), remainingSeconds }));
+  }, [act, session.status, remainingSeconds]);
 
   const resume = useCallback(() => {
     if (session.status !== "paused") return;
     primeSound();
-    persist({ ...session, status: "running", pausedAt: null, endAt: Date.now() + remainingSeconds * 1000, startedAt: session.startedAt || Date.now() });
-  }, [persist, primeSound, session, remainingSeconds]);
+    act((current) => ({ ...current, status: "running", pausedAt: null, endAt: Date.now() + remainingSeconds * 1000, startedAt: current.startedAt || Date.now() }));
+  }, [act, primeSound, session.status, remainingSeconds]);
 
-  const reset = useCallback(() => persist({ ...session, status: "idle", endAt: null, pausedAt: null, remainingSeconds: session.durationSeconds }), [persist, session]);
-  const skip = useCallback(() => persist({ ...session, status: "idle", endAt: null, pausedAt: null, remainingSeconds: session.durationSeconds }), [persist, session]);
-  const setTask = useCallback((taskId?: string) => persist({ ...session, taskId }), [persist, session]);
+  const reset = useCallback(() => act((current) => ({ ...current, status: "idle", endAt: null, pausedAt: null, remainingSeconds: current.durationSeconds })), [act]);
+  const skip = useCallback(() => act((current) => ({ ...current, status: "idle", endAt: null, pausedAt: null, remainingSeconds: current.durationSeconds })), [act]);
+  const setTask = useCallback((taskId?: string) => act((current) => ({ ...current, taskId }), true), [act]);
   const updateSettings = useCallback((next: Partial<PomodoroSettings>) => {
     const updated = sanitizeSettings({ ...settingsRef.current, ...next });
     settingsRef.current = updated;

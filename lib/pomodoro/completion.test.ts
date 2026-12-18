@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_POMODORO_SETTINGS, type PomodoroHistoryEntry, type PomodoroSession, type PomodoroSettings } from "./types";
-import { commitCompletion, flushUnsavedHistory, isCompletionDue, persistSession, persistSessionDetailed, planCompletion, runCompletion, type Coordinate } from "./completion";
+import { adoptStoredHistory, commitCompletion, flushUnsavedHistory, isCompletionDue, persistSession, persistSessionDetailed, planCompletion, runCompletion, type Coordinate } from "./completion";
 import { withPomodoroCoordination } from "./coordination";
 import { notifyCompletion } from "./alerts";
 import { POMODORO_HISTORY_KEY, POMODORO_NOTIFIED_PREFIX, POMODORO_STATE_KEY, notificationKey } from "./storage";
@@ -480,5 +480,85 @@ describe("Storage that can be read but not written", () => {
       expect(result.history.filter((entry) => entry.id === "shared-1")).toHaveLength(1);
     }
     expect(notify).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Stale actions and unsaved history across tabs (review M1, M2)", () => {
+  const entry = (id: string, completedAt = 1): PomodoroHistoryEntry => ({ id, mode: "focus", completedAt, durationMinutes: 25 });
+  const expiredPause = (observed: PomodoroSession): PomodoroSession => ({ ...observed, status: "paused", endAt: null, pausedAt: NOW, remainingSeconds: 0 });
+
+  it("M2: a pause built from an expired session cannot overwrite the completion that already committed", async () => {
+    const observed = runningFocus();
+    const storage = storageWith(observed);
+    const done = await commitCompletion({ observed, settings: DEFAULT_POMODORO_SETTINGS, memoryHistory: [], now: NOW, storage, coordinate: direct, newId: ids() });
+    const late = await persistSessionDetailed({ next: expiredPause(observed), base: observed, storage, coordinate: direct });
+    expect(late.stale).toBe(true);
+    expect(late.persisted).toBe(true);
+    expect(late.session).toMatchObject({ mode: "shortBreak", status: "idle", revision: done.session.revision });
+    expect(readStoredSession(storage)).toMatchObject({ mode: "shortBreak", status: "idle", revision: done.session.revision, taskId: "task-1" });
+    expect(readStoredHistory(storage).map((item) => item.id)).toEqual(["focus-1"]);
+  });
+
+  it("M2: reset, skip and task changes built from the old session are rejected the same way", async () => {
+    const observed = runningFocus();
+    const storage = storageWith(observed);
+    await commitCompletion({ observed, settings: DEFAULT_POMODORO_SETTINGS, memoryHistory: [], now: NOW, storage, coordinate: direct, newId: ids() });
+    const before = storage.getItem(POMODORO_STATE_KEY);
+    for (const next of [{ ...observed, status: "idle" as const, endAt: null, remainingSeconds: 1500 }, { ...observed, taskId: "other-task" }]) {
+      expect((await persistSessionDetailed({ next, base: observed, storage, coordinate: direct })).stale).toBe(true);
+    }
+    expect(storage.getItem(POMODORO_STATE_KEY)).toBe(before);
+  });
+
+  it("M2: a session another tab replaced (same revision, different id) is also stale", async () => {
+    const observed = runningFocus();
+    const storage = storageWith(runningFocus({ id: "other-tab-session" }));
+    const result = await persistSessionDetailed({ next: expiredPause(observed), base: observed, storage, coordinate: direct });
+    expect(result.stale).toBe(true);
+    expect(readStoredSession(storage)).toMatchObject({ id: "other-tab-session", status: "running" });
+  });
+
+  it("M2: an action on the session storage still holds is applied normally", async () => {
+    const observed = runningFocus({ endAt: NOW + 60_000 });
+    const storage = storageWith(observed);
+    const result = await persistSessionDetailed({ next: { ...observed, status: "paused", endAt: null, pausedAt: NOW, remainingSeconds: 60 }, base: observed, storage, coordinate: direct });
+    expect(result.stale).toBeUndefined();
+    expect(readStoredSession(storage)).toMatchObject({ id: "focus-1", status: "paused", remainingSeconds: 60, revision: 4 });
+  });
+
+  it("M2: an in-tab session newer than a stale stored one (earlier failed write) is not treated as stale", async () => {
+    const storage = storageWith(runningFocus({ revision: 3 }));
+    const inTab = runningFocus({ revision: 5, endAt: NOW + 60_000 });
+    const result = await persistSessionDetailed({ next: { ...inTab, status: "paused", endAt: null, remainingSeconds: 60 }, base: inTab, storage, coordinate: direct });
+    expect(result.stale).toBeUndefined();
+    expect(readStoredSession(storage)).toMatchObject({ status: "paused", revision: 6 });
+  });
+
+  it("M1: another tab's history update keeps an entry this tab could not save", () => {
+    const held = entry("held");
+    const fromOtherTab = [entry("old-1"), entry("other-tab")];
+    const adopted = adoptStoredHistory(fromOtherTab, [entry("old-1"), held], true);
+    expect(adopted.map((item) => item.id)).toEqual(["old-1", "other-tab", "held"]);
+  });
+
+  it("M1: entries are not duplicated when the other tab already saved the same one", () => {
+    const adopted = adoptStoredHistory([entry("old-1"), entry("held")], [entry("old-1"), entry("held")], true);
+    expect(adopted.map((item) => item.id)).toEqual(["old-1", "held"]);
+  });
+
+  it("M1: with nothing unsaved, the stored history is used as is", () => {
+    expect(adoptStoredHistory([entry("a")], [entry("gone")], false).map((item) => item.id)).toEqual(["a"]);
+  });
+
+  it("M1: the held entry is still reported unsaved until it is written, then saved without loss", () => {
+    const held = entry("held");
+    const storage = storageWith(runningFocus(), [entry("old-1"), entry("other-tab")]);
+    const adopted = adoptStoredHistory(readStoredHistory(storage), [entry("old-1"), held], true);
+    storage.failWrites = true;
+    expect(flushUnsavedHistory(storage, adopted).saved).toBe(false);
+    expect(readStoredHistory(storage).map((item) => item.id)).toEqual(["old-1", "other-tab"]);
+    storage.failWrites = false;
+    expect(flushUnsavedHistory(storage, adopted).saved).toBe(true);
+    expect(readStoredHistory(storage).map((item) => item.id)).toEqual(["old-1", "other-tab", "held"]);
   });
 });

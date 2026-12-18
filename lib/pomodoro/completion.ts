@@ -195,6 +195,12 @@ export interface PersistInput {
   storage: StorageLike | null;
   coordinate: Coordinate;
   warn?: (message: string, error?: unknown) => void;
+  /**
+   * The session this action was built from. When storage already holds a newer
+   * one (a completion or another tab got there first), the action is stale: it
+   * is not written, so it cannot undo what happened since.
+   */
+  base?: PomodoroSession;
 }
 
 export interface PersistResult {
@@ -202,6 +208,8 @@ export interface PersistResult {
   session: PomodoroSession;
   /** False when the change lives only in this tab because storage rejected the write. */
   persisted: boolean;
+  /** True when the action was not applied because storage held a newer session; `session` is that newer one. */
+  stale?: boolean;
 }
 
 /**
@@ -215,6 +223,9 @@ export async function persistSessionDetailed(input: PersistInput): Promise<Persi
   const warn = input.warn ?? ((message: string, error?: unknown) => console.warn(message, error));
   const apply = (): PersistResult => {
     const current = readStoredSession(storage);
+    if (input.base && current && isStoredSessionNewer(current, input.base)) {
+      return { session: current, persisted: true, stale: true };
+    }
     const revision = Math.max(current?.revision ?? 0, next.revision ?? 0) + 1;
     const committed: PomodoroSession = { ...next, revision };
     const persisted = Boolean(storage) && writeStoredJson(storage, POMODORO_STATE_KEY, committed);
@@ -233,6 +244,20 @@ export async function persistSessionDetailed(input: PersistInput): Promise<Persi
 
 export async function persistSession(input: PersistInput): Promise<PomodoroSession> {
   return (await persistSessionDetailed(input)).session;
+}
+
+/**
+ * History to show after another tab wrote to storage. Entries this tab still
+ * holds only in memory are kept (stored entries first, duplicates by id removed)
+ * so an update from another tab cannot silently drop them. With nothing unsaved,
+ * what is stored is the truth.
+ */
+export function adoptStoredHistory(
+  stored: PomodoroHistoryEntry[],
+  memoryHistory: PomodoroHistoryEntry[],
+  hasUnsaved: boolean
+): PomodoroHistoryEntry[] {
+  return hasUnsaved ? mergeHistory(stored, memoryHistory) : stored;
 }
 
 export interface HistoryFlushResult {
