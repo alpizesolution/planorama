@@ -32,7 +32,6 @@ Technically complete, with commits `c89308f`, `c9c8cb6` and `8a1c3d0`. Validatio
 Accepted limitations: the lease fallback is not atomic; a lock error after an operation returned a result is swallowed, and an operation that throws before returning may still be retried through the fallback path; the legacy cycle count is an approximation; the widget is opt-in; only Chrome was smoke-tested.
 
 Open items:
-- Cloudflare: `90ec19d` adds an empty `"previews": {}` block to `wrangler.jsonc`. It is unrelated to Pomodoro and **not verified**: no `wrangler` dry run, no preview deployment, and Worker Previews availability on the account is unconfirmed. Neither preview nor production deployment is complete.
+- Cloudflare: `90ec19d` added an empty `"previews": {}` block to `wrangler.jsonc` and was merged to `main` through PR #56 together with the Pomodoro fixes. It is unrelated to Pomodoro and remains **unverified**: no `wrangler` dry run, no preview deployment, and Worker Previews availability on the account is unconfirmed. Neither preview nor production deployment is complete.
 - ESLint reports 20 pre-existing warnings (unused variables such as `_itemColors` and `PRIORITY_ORDER`) in dashboard, calendar, kanban and `google-token-store.ts`. They are unrelated to Pomodoro and not fixed here.
-- Decide whether `90ec19d` ships separately from the Pomodoro fixes.
 - Safari, Firefox and mobile smoke tests.
