@@ -60,6 +60,7 @@ interface DashboardViewProps {
   onDeleteTask: (task: PlannerTask) => void;
   onViewCalendar: () => void;
   onViewDay?: () => void;
+  onOpenTimeFocus?: () => void;
   onOpenPreferences: () => void;
   onRestoreWidgets: () => void;
   onSaveWidgetConfigs?: (nextWidgets: DashboardWidgetConfig[]) => void;
@@ -127,6 +128,7 @@ export function DashboardView({
   onDeleteTask,
   onViewCalendar,
   onViewDay,
+  onOpenTimeFocus,
   onRestoreWidgets,
   onSaveWidgetConfigs,
   showToast,
@@ -696,6 +698,7 @@ export function DashboardView({
       <HolidayBanner tasks={tasks} dateKey={todayKey} todayKey={todayKey} lookaheadDays={1} />
       <DashboardGreeting />
       {showYourSpaces && <YourSpacesSection colors={dashboardWidgetColors} onPlanner={onViewDay ?? onViewCalendar} onWidget={(id) => {
+        if (id === "focus" && onOpenTimeFocus) { onOpenTimeFocus(); return; }
         const targetId = id === "progress" ? "weekly-progress" : id === "habits" ? "daily-habits" : "pomodoro";
         const target = document.getElementById(`dashboard-widget-${targetId}`);
         if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });

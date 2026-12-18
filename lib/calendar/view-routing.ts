@@ -11,6 +11,7 @@ export type AppView =
   | "workWeek"
   | "kanban"
   | "holidays"
+  | "timeFocus"
   | "settings";
 
 export const DEFAULT_VIEW: AppView = "dashboard";
@@ -26,6 +27,7 @@ export const NAV_VIEWS: { id: AppView; label: string }[] = [
   { id: "agenda", label: "Agenda" },
   { id: "kanban", label: "Board" },
   { id: "holidays", label: "Holidays" },
+  { id: "timeFocus", label: "Time & Focus" },
 ];
 
 /**
@@ -89,6 +91,9 @@ export function buildViewRelativeUrl(
   } else {
     params.delete("section");
   }
+
+  // The Time & Focus sub-tab is only meaningful on its own view.
+  if (view !== "timeFocus") params.delete("tab");
 
   const query = params.toString();
   return query ? `${basePath}?${query}` : basePath;
