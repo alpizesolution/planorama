@@ -6,7 +6,7 @@ import {
   type PomodoroSettings,
   type PomodoroStatus,
 } from "./types";
-import { pomodoroDurationSeconds } from "./logic";
+import { longBreakThreshold, pomodoroDurationSeconds } from "./logic";
 import {
   POMODORO_HISTORY_KEY,
   POMODORO_SETTINGS_KEY,
@@ -165,8 +165,20 @@ export function readStoredHistory(storage: StorageLike | null): PomodoroHistoryE
 }
 
 /**
+ * Cycle count for a session saved before `cycleFocusCount` existed. The old
+ * code chose a long break when the total number of completed focus sessions was
+ * a multiple of the threshold, so the count within the current cycle is that
+ * total modulo the threshold. Only focus history is ever stored.
+ */
+export function deriveLegacyCycleCount(history: PomodoroHistoryEntry[], sessionsBeforeLongBreak: number): number {
+  return history.length % longBreakThreshold(sessionsBeforeLongBreak);
+}
+
+/**
  * Everything needed to restore the timer after a refresh. Bad values are
- * repaired in memory only; storage is not rewritten here.
+ * repaired in memory only; storage is not rewritten here. A stored session with
+ * no valid `cycleFocusCount` is a legacy one and gets its count derived from
+ * history; a valid count is never replaced.
  */
 export function loadPomodoroState(storage: StorageLike | null, fallbackSession: PomodoroSession): {
   session: PomodoroSession;
@@ -174,6 +186,12 @@ export function loadPomodoroState(storage: StorageLike | null, fallbackSession: 
   history: PomodoroHistoryEntry[];
 } {
   const settings = sanitizeSettings(readStoredJson(storage, POMODORO_SETTINGS_KEY));
-  const session = sanitizeSession(readStoredJson(storage, POMODORO_STATE_KEY), fallbackSession, settings) ?? fallbackSession;
-  return { session, settings, history: readStoredHistory(storage) };
+  const storedSession = readStoredJson(storage, POMODORO_STATE_KEY);
+  const loaded = sanitizeSession(storedSession, fallbackSession, settings) ?? fallbackSession;
+  const history = readStoredHistory(storage);
+  const isLegacy = isRecord(storedSession) && loaded.cycleFocusCount === undefined;
+  const session = isLegacy
+    ? { ...loaded, cycleFocusCount: deriveLegacyCycleCount(history, settings.sessionsBeforeLongBreak) }
+    : loaded;
+  return { session, settings, history };
 }

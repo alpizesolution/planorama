@@ -109,7 +109,7 @@ export interface CompletionInput {
  */
 export async function commitCompletion(input: CompletionInput): Promise<CompletionResult> {
   const { observed, settings, memoryHistory, now, storage, coordinate, newId } = input;
-  return coordinate(async () => {
+  const commit = async (): Promise<CompletionResult> => {
     const storedHistory = readStoredHistory(storage);
     const stored = readStoredSession(storage, settings);
     if (stored && isStoredSessionNewer(stored, observed)) {
@@ -140,7 +140,15 @@ export async function commitCompletion(input: CompletionInput): Promise<Completi
       shouldAlert,
       persisted: Boolean(storage) && sessionSaved && historySaved,
     };
-  });
+  };
+  const done: { result?: CompletionResult } = {};
+  try {
+    return await coordinate(async () => (done.result = await commit()));
+  } catch (error) {
+    // If the completion already ran under the lock, keep its result instead of redoing it in this tab only.
+    if (done.result) return done.result;
+    throw error;
+  }
 }
 
 export interface CompletionAlerts {
@@ -234,9 +242,12 @@ export async function persistSessionDetailed(input: PersistInput): Promise<Persi
     }
     return { session: committed, persisted };
   };
+  const done: { result?: PersistResult } = {};
   try {
-    return await coordinate(async () => apply());
+    return await coordinate(async () => (done.result = apply()));
   } catch (error) {
+    // If the change already ran, a later coordinator error must not apply it a second time.
+    if (done.result) return done.result;
     warn("Planorama Pomodoro: could not coordinate the timer change; applying it in this tab.", error);
     return apply();
   }

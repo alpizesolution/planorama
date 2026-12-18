@@ -51,19 +51,36 @@ function readLease(storage: StorageLike): { owner: string; expiresAt: number } |
  * Run `operation` while holding the Pomodoro ownership lock.
  *
  * With Web Locks this is exclusive across tabs. Without Web Locks a localStorage
- * lease is used instead. That fallback is best-effort and NOT atomic: it waits a
- * short time for another holder, then runs the operation anyway and logs a
- * warning, so a user action is never dropped. Callers still check revisions.
+ * lease is used instead. That fallback is best-effort and NOT atomic: two tabs
+ * can both believe they hold it. It waits a short time for another holder, then
+ * runs the operation anyway and logs a warning, so a user action is never
+ * dropped. Callers still check revisions, which is what keeps history and
+ * alerts from being duplicated.
+ *
+ * If Web Locks exist but `request` rejects before it runs the operation (for
+ * example in a sandboxed frame), the fallback is used instead. Once the
+ * operation has started it is never run a second time: its own error, or a
+ * later lock error, is rethrown.
  */
 export async function withPomodoroCoordination<T>(
   operation: () => Promise<T>,
   options: CoordinationOptions = {}
 ): Promise<T> {
+  const warn = options.warn ?? ((message: string) => console.warn(message));
   const locks = options.locks !== undefined
     ? options.locks
     : typeof navigator !== "undefined" ? (navigator as Navigator & { locks?: unknown }).locks : undefined;
   if (hasWebLocks(locks)) {
-    return locks.request(POMODORO_LOCK, { mode: "exclusive" }, operation);
+    let started = false;
+    try {
+      return await locks.request(POMODORO_LOCK, { mode: "exclusive" }, () => {
+        started = true;
+        return operation();
+      });
+    } catch (error) {
+      if (started) throw error;
+      warn(`Planorama Pomodoro: Web Locks were unavailable (${error instanceof Error ? error.message : "request rejected"}); using the localStorage lease.`);
+    }
   }
 
   const storage = options.storage !== undefined ? options.storage : defaultStorage();
@@ -71,7 +88,6 @@ export async function withPomodoroCoordination<T>(
 
   const now = options.now ?? Date.now;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  const warn = options.warn ?? ((message: string) => console.warn(message));
   const waitMs = options.waitMs ?? DEFAULT_WAIT_MS;
   const pollMs = options.pollMs ?? DEFAULT_POLL_MS;
   const owner = String(now()) + "-" + Math.random().toString(36).slice(2);

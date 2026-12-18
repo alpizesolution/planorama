@@ -119,3 +119,76 @@ describe("Coordination without Web Locks (fix 3)", () => {
     expect(order).toEqual(["a", "b"]);
   });
 });
+
+describe("Web Locks that reject (hardening L3)", () => {
+  const denied = () => new DOMException("The lock request is not allowed in this context.", "SecurityError");
+
+  it("falls back to the lease when request rejects before running the operation, and runs it once", async () => {
+    const storage = new MemoryStorage();
+    const warn = vi.fn();
+    const operation = vi.fn(async () => {
+      expect(storage.getItem(POMODORO_LEASE_KEY)).not.toBeNull();
+      return "done";
+    });
+    const request = vi.fn(async () => {
+      throw denied();
+    });
+    await expect(withPomodoroCoordination(operation, { locks: { request }, storage, warn, ...fakeClock() })).resolves.toBe("done");
+    expect(request).toHaveBeenCalledOnce();
+    expect(operation).toHaveBeenCalledOnce();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("Web Locks were unavailable"));
+    expect(storage.getItem(POMODORO_LEASE_KEY)).toBeNull();
+  });
+
+  it("falls back when request throws synchronously", async () => {
+    const operation = vi.fn(async () => 1);
+    const request = vi.fn(() => {
+      throw denied();
+    });
+    await expect(withPomodoroCoordination(operation, { locks: { request }, storage: new MemoryStorage(), warn: () => undefined, ...fakeClock() })).resolves.toBe(1);
+    expect(operation).toHaveBeenCalledOnce();
+  });
+
+  it("still runs the operation once when the rejection leaves no storage to coordinate with", async () => {
+    const operation = vi.fn(async () => "alone");
+    const request = vi.fn(async () => {
+      throw denied();
+    });
+    await expect(withPomodoroCoordination(operation, { locks: { request }, storage: null, warn: () => undefined })).resolves.toBe("alone");
+    expect(operation).toHaveBeenCalledOnce();
+  });
+
+  it("never runs the operation a second time when request rejects after the callback ran", async () => {
+    const storage = new MemoryStorage();
+    const operation = vi.fn(async () => "ran");
+    const request = vi.fn(async (_name: string, _options: unknown, callback: () => Promise<string>) => {
+      await callback();
+      throw new Error("lock release failed");
+    });
+    await expect(withPomodoroCoordination(operation, { locks: { request }, storage, warn: () => undefined, ...fakeClock() })).rejects.toThrow("lock release failed");
+    expect(operation).toHaveBeenCalledOnce();
+    expect(storage.getItem(POMODORO_LEASE_KEY)).toBeNull();
+  });
+
+  it("rethrows an error from the operation itself without retrying or using the lease", async () => {
+    const storage = new MemoryStorage();
+    const operation = vi.fn(async () => {
+      throw new Error("operation failed");
+    });
+    await expect(withPomodoroCoordination(operation, { locks: createSerialLocks(), storage, warn: () => undefined })).rejects.toThrow("operation failed");
+    expect(operation).toHaveBeenCalledOnce();
+    expect(storage.keys()).toEqual([]);
+  });
+
+  it("keeps Web Locks exclusive when they work", async () => {
+    const locks = createSerialLocks();
+    const order: string[] = [];
+    const run = (name: string) => withPomodoroCoordination(async () => {
+      order.push(`${name}:start`);
+      await Promise.resolve();
+      order.push(`${name}:end`);
+    }, { locks, storage: new MemoryStorage() });
+    await Promise.all([run("a"), run("b")]);
+    expect(order).toEqual(["a:start", "a:end", "b:start", "b:end"]);
+  });
+});

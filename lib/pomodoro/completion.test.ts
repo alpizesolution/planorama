@@ -562,3 +562,56 @@ describe("Stale actions and unsaved history across tabs (review M1, M2)", () => 
     expect(readStoredHistory(storage).map((item) => item.id)).toEqual(["old-1", "other-tab", "held"]);
   });
 });
+
+describe("A coordinator that fails after the operation ran (hardening L3)", () => {
+  /** Runs the operation, then reports a lock error, like a lock release that fails. */
+  const failsAfterRunning: Coordinate = async (operation) => {
+    await operation();
+    throw new Error("lock release failed");
+  };
+  const failsBeforeRunning: Coordinate = async () => {
+    throw new Error("lock request denied");
+  };
+
+  it("applies a timer action once, not twice", async () => {
+    const observed = runningFocus({ endAt: NOW + 60_000 });
+    const storage = storageWith(observed);
+    const warn = vi.fn();
+    const result = await persistSessionDetailed({ next: { ...observed, status: "paused", endAt: null, remainingSeconds: 60 }, base: observed, storage, coordinate: failsAfterRunning, warn });
+    expect(result).toMatchObject({ persisted: true, session: { status: "paused", revision: 4 } });
+    expect(readStoredSession(storage)).toMatchObject({ status: "paused", revision: 4 });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("still applies a timer action in this tab when the coordinator fails before running", async () => {
+    const observed = runningFocus({ endAt: NOW + 60_000 });
+    const storage = storageWith(observed);
+    const warn = vi.fn();
+    const result = await persistSessionDetailed({ next: { ...observed, status: "paused", endAt: null, remainingSeconds: 60 }, base: observed, storage, coordinate: failsBeforeRunning, warn });
+    expect(result).toMatchObject({ persisted: true, session: { status: "paused", revision: 4 } });
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a committed completion instead of redoing it in this tab only", async () => {
+    const observed = runningFocus();
+    const storage = storageWith(observed);
+    const notify = vi.fn();
+    const warn = vi.fn();
+    const result = await runCompletion({ observed, settings: DEFAULT_POMODORO_SETTINGS, memoryHistory: [], now: NOW, storage, coordinate: failsAfterRunning, warn, newId: ids(), alerts: { notify, playSound: () => true } });
+    expect(result).toMatchObject({ won: true, persisted: true });
+    expect(warn).not.toHaveBeenCalled();
+    expect(readStoredHistory(storage).map((item) => item.id)).toEqual(["focus-1"]);
+    expect(readStoredSession(storage)).toMatchObject({ mode: "shortBreak", revision: 4 });
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("still completes in this tab when the coordinator fails before running", async () => {
+    const observed = runningFocus();
+    const storage = storageWith(observed);
+    const warn = vi.fn();
+    const result = await runCompletion({ observed, settings: DEFAULT_POMODORO_SETTINGS, memoryHistory: [], now: NOW, storage, coordinate: failsBeforeRunning, warn, newId: ids() });
+    expect(result).toMatchObject({ won: true, persisted: false });
+    expect(result.history.map((item) => item.id)).toEqual(["focus-1"]);
+    expect(warn).toHaveBeenCalled();
+  });
+});
